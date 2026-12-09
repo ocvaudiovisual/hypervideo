@@ -1,0 +1,14 @@
+{
+  "name": "hypervideo",
+  "description": "Edição de vídeo com o Claude, do bruto ao projeto editável no CapCut.",
+  "owner": { "name": "HyperVideo contributors", "url": "https://github.com/ocvaudiovisual" },
+  "plugins": [
+    {
+      "name": "hypervideo",
+      "source": "./",
+      "description": "Edição de vídeo do bruto ao CapCut editável: setup, pastas, identidade visual, transcrição, plano, HyperFrames, som real e envio ao CapCut (Windows e Mac).",
+      "category": "productivity",
+      "license": "MIT"
+    }
+  ]
+}

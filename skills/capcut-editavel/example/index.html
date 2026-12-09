@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR" data-resolution="portrait">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: Montserrat, sans-serif; }
+      #zoom { position: absolute; inset: 0; }
+      #footage { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      #scrim { position: absolute; inset: 0; z-index: 5; pointer-events: none;
+        background: linear-gradient(180deg, rgba(0,0,0,0) 50%, rgba(0,0,0,.45) 75%, rgba(0,0,0,0) 95%); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1080" data-height="1920">
+      <div id="zoom">
+        <video id="footage" class="clip" src="assets/footage.mp4" data-start="0" data-duration="6" data-track-index="0" playsinline data-has-audio="true" data-volume="1"></video>
+      </div>
+      <div id="scrim" class="clip" data-start="0" data-duration="6" data-track-index="1"></div>
+      <div id="titulo" data-composition-id="titulo" data-composition-src="compositions/titulo.html"
+        data-start="0.2" data-duration="5.6" data-track-index="3" data-track-kind="graphics"
+        data-width="1080" data-height="1920" style="z-index:10"></div>
+      <div id="legendas" data-composition-id="legendas" data-composition-src="compositions/legendas.html"
+        data-start="0" data-duration="6" data-track-index="2" data-track-kind="captions"
+        data-width="1080" data-height="1920" style="z-index:30"></div>
+      <audio id="sfx00" class="clip" src="assets/pop.wav" data-start="0.3" data-duration="0.2" data-track-index="6" data-volume="0.5"></audio>
+      <audio id="sfx01" class="clip" src="assets/pop.wav" data-start="1.2" data-duration="0.2" data-track-index="6" data-volume="0.5"></audio>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#zoom", { scale: 1 }, { scale: 1.08, duration: 6, ease: "none" }, 0);
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

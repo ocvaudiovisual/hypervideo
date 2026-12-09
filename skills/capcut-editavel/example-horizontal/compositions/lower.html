@@ -1,0 +1,23 @@
+<template>
+  <style>
+#lower-bd{position:absolute;inset:0;font-family:Poppins,sans-serif}
+.name{position:absolute;left:220px;top:820px;font-size:56px;font-weight:700;color:#fff;letter-spacing:-.01em}
+.role{position:absolute;left:220px;top:900px;font-size:30px;font-weight:400;color:#111;background:#00e0a4;padding:8px 22px;border-radius:10px}
+.bar{position:absolute;left:190px;top:828px;width:10px;height:120px;background:#00e0a4}
+  </style>
+  <div id="lower" data-composition-id="lower" data-width="1920" data-height="1080">
+    <div id="lower-bd" class="clip" data-start="0" data-duration="4" data-track-index="0">
+      <div id="lw-bar" class="bar"></div>
+      <div id="lw-name" class="name">Maria Souza</div>
+      <div id="lw-role" class="role">Product Designer</div>
+    </div>
+  </div>
+  <script>
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#lw-bar", { scaleY: 0, transformOrigin: "50% 0%" }, { scaleY: 1, duration: .4, ease: "expo.out" }, 0.1);
+tl.fromTo("#lw-name", { opacity: 0, x: -40 }, { opacity: 1, x: 0, duration: .5, ease: "expo.out" }, 0.25);
+tl.fromTo("#lw-role", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: .5, ease: "expo.out" }, 0.45);
+tl.to("#lower-bd", { opacity: 0, duration: .3 }, 3.6);
+window.__timelines["lower"] = tl;
+  </script>
+</template>

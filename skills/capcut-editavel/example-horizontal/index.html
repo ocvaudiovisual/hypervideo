@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #111; }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: Poppins, sans-serif; }
+      #bg { position: absolute; inset: 0; background: linear-gradient(135deg, #1b2a6b, #7a1f5c); z-index: 0; }
+      #stage { position: absolute; inset: 0; z-index: 1; }
+      .take { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      #pip { position: absolute; right: 80px; top: 80px; width: 640px; height: 360px; border-radius: 28px; overflow: hidden; z-index: 3; }
+      #broll { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      #logo { position: absolute; left: 60px; bottom: 60px; width: 90px; height: 90px; border-radius: 50%; border: 8px solid #fff; z-index: 6; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="9" data-width="1920" data-height="1080">
+      <div id="bg"></div>
+      <div id="stage">
+        <video id="take1" class="clip take" src="assets/take1.mp4" data-start="0" data-duration="5" data-media-start="1" data-track-index="0" data-has-audio="true" data-volume="1"></video>
+        <video id="take2" class="clip take" src="assets/take2.mp4" data-start="4.5" data-duration="4.5" data-track-index="1" muted></video>
+      </div>
+      <div id="pip"><video id="broll" class="clip" src="assets/broll.mp4" data-start="2" data-duration="3" data-media-start="2" data-track-index="2" muted></video></div>
+      <div id="logo"></div>
+      <div id="lower" data-composition-id="lower" data-composition-src="compositions/lower.html"
+        data-start="0.5" data-duration="4" data-track-index="4" data-width="1920" data-height="1080" style="z-index:10"></div>
+      <audio id="music" class="clip" src="assets/music.wav" data-start="0" data-duration="9" data-track-index="6" data-volume="0.4" data-fade-in="1" data-fade-out="2"></audio>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#take1", { x: 0, scale: 1.15 }, { x: -120, scale: 1.15, duration: 5, ease: "none" }, 0);   // panorâmica
+      tl.fromTo("#take2", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "none" }, 4.5);              // fusão
+      tl.fromTo("#pip", { opacity: 0, y: -40 }, { opacity: 1, y: 0, duration: 0.4 }, 2);
+      tl.to("#pip", { opacity: 0, duration: 0.3 }, 4.7);
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

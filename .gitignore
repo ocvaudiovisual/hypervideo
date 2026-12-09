@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.hyperframes/
+renders/
+skills/capcut-editavel/fonts/.index.json
+skills/capcut-editavel/fonts/src/
+skills/capcut-editavel/example*/assets/
+skills/capcut-editavel/example*/capcut/
+skills/capcut-editavel/example*/compositions/*__cc.html
+skills/capcut-editavel/example*/capcut_*.html
+skills/capcut-editavel/fonts/*
+!skills/capcut-editavel/fonts/Montserrat-*.ttf
+!skills/capcut-editavel/fonts/OFL.txt

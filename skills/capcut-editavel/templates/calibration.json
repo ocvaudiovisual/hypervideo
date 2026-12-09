@@ -1,0 +1,18 @@
+{
+ "px_per_size": 5.17,
+ "letter_em_per_unit": 1.204,
+ "line_base_em": 1.21,
+ "line_em_per_unit": 1.209,
+ "medido": "CapCut 9.9 mac, Montserrat estática, quadro 1080x1920 (2026-12-08). Centro do texto = centro da área ascendente+descendente (igual ao retângulo de texto do navegador).",
+ "bg": {
+  "style": 1,
+  "pad_x_base_em": 0.24,
+  "pad_x_em_per_unit": 1.215,
+  "pad_y_base_em": 0.24,
+  "pad_y_em_per_unit": 1.215,
+  "radius_unit": "fração de metade do menor lado da caixa",
+  "medido": "CapCut 9.9 mac, 2026-12-09: caixa sem folga = texto + 0.24em de cada lado; cada unidade de background_width/height soma 1.215em de cada lado; background_round_radius 1 = metade do menor lado (pílula)"
+ },
+ "canvas_h_exp": 0.27,
+ "canvas_nota": "px por size = px_per_size * (W/1080) * (H/1920)^canvas_h_exp — medido em 1080x1920, 1080x1080, 1440x1080 e 1920x1080 (CapCut 9.9, 2026-12-09)"
+}

@@ -1,0 +1,29 @@
+<template>
+  <style>
+#titulo-bd{position:absolute;inset:0;font-family:Montserrat,sans-serif;color:#fff}
+.tag{position:absolute;left:50%;top:300px;transform:translateX(-50%);background:#ffd400;color:#111;border-radius:18px;
+  padding:12px 30px;font-size:40px;font-weight:800;letter-spacing:.06em;white-space:nowrap}
+.t{position:absolute;left:0;width:1080px;top:400px;text-align:center;font-size:110px;font-weight:900;letter-spacing:-.04em;line-height:1}
+.n{position:absolute;left:0;width:1080px;top:600px;text-align:center;font-size:160px;font-weight:900}
+.card{position:absolute;left:140px;top:560px;width:800px;height:260px;border-radius:30px;border:3px solid rgba(255,255,255,.5)}
+  </style>
+  <div id="titulo" data-composition-id="titulo" data-width="1080" data-height="1920">
+    <div id="titulo-bd" class="clip" data-start="0" data-duration="5.6" data-track-index="0">
+      <div id="tt-tag" class="tag">NOVIDADE</div>
+      <div id="tt-t" class="t">Texto editável</div>
+      <div id="tt-card" class="card"></div>
+      <div id="tt-n" class="n">0%</div>
+    </div>
+  </div>
+  <script>
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#tt-tag", { opacity: 0, scale: .6 }, { opacity: 1, scale: 1, duration: .4, ease: "back.out(2)" }, 0.1);
+tl.fromTo("#tt-t", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: .5, ease: "expo.out" }, 0.4);
+tl.fromTo("#tt-card", { opacity: 0, scale: .9 }, { opacity: 1, scale: 1, duration: .5, ease: "expo.out" }, 0.8);
+const c = { v: 0 };
+tl.fromTo(c, { v: 0 }, { v: 100, duration: 1.5, ease: "power2.out", onUpdate: () => { document.getElementById("tt-n").textContent = Math.round(c.v) + "%"; } }, 1.0);
+tl.fromTo("#tt-n", { opacity: 0 }, { opacity: 1, duration: .2 }, 1.0);
+tl.fromTo("#titulo-bd", { opacity: 1 }, { opacity: 0, duration: .3, immediateRender: false }, 5.2);
+window.__timelines["titulo"] = tl;
+  </script>
+</template>

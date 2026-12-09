@@ -1,0 +1,10 @@
+{
+  "name": "hypervideo",
+  "version": "1.0.0",
+  "description": "Edição de vídeo do bruto ao CapCut: prepara o computador, organiza referências e identidade visual, transcreve, planeja, edita no HyperFrames com som real e entrega um projeto editável no CapCut desktop (Windows e Mac).",
+  "author": { "name": "HyperVideo contributors" },
+  "homepage": "https://github.com/ocvaudiovisual/hypervideo",
+  "repository": "https://github.com/ocvaudiovisual/hypervideo",
+  "license": "MIT",
+  "keywords": ["video", "capcut", "hyperframes", "editing", "captions", "reels", "edição de vídeo"]
+}
