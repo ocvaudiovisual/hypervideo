@@ -91,6 +91,8 @@ try {
       frames.push(await page.evaluate((t, tlExpr) => {
         const tl = eval(tlExpr); tl.seek(t, false);
         const op = el => { let o = 1; for (let e = el; e; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.display === "none" || cs.visibility === "hidden") return 0; o *= parseFloat(cs.opacity); } return o; };
+        // escala acumulada dos ancestrais (ex.: grupo encolhido para a zona segura): tamanho na tela = valor CSS × escala
+        const scaleOf = el => { let k = 1; for (let e = el; e; e = e.parentElement) { const t = getComputedStyle(e).transform; if (t && t !== "none") { const m = new DOMMatrixReadOnly(t); k *= Math.hypot(m.a, m.b); } } return k; };
         const fam = cs => cs.fontFamily.split(",")[0].trim().replace(/^["']|["']$/g, "");
         const runs = el => {
           const out = []; const walk = n => {
@@ -100,7 +102,9 @@ try {
                 const cs = getComputedStyle(c.parentElement);
                 if (cs.textTransform === "uppercase") s = s.toUpperCase();
                 let o = 1; for (let e = c.parentElement; e && e !== el.parentElement; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity);
-                out.push({ s, family: fam(cs), size: parseFloat(cs.fontSize), weight: +cs.fontWeight, color: cs.color, ls: cs.letterSpacing, op: o });
+                // escala dos ancestrais (ex.: grupo encolhido para a zona segura): o tamanho na tela é fonte × escala
+                const k = scaleOf(c.parentElement);
+                out.push({ s, family: fam(cs), size: parseFloat(cs.fontSize) * k, weight: +cs.fontWeight, color: cs.color, ls: cs.letterSpacing === "normal" ? "normal" : parseFloat(cs.letterSpacing) * k + "px", op: o });
               } else if (c.nodeType === 1) { if (c.tagName === "BR") out.push({ s: "\n" }); else if (!c.closest("svg")) walk(c); }
             }
           }; walk(el); return out;
@@ -133,7 +137,7 @@ try {
                     borderW: parseFloat(bs.borderTopWidth) || 0, borderColor: bs.borderTopColor, shadow: bs.boxShadow, deco, op: op(b) };
           }
           return { op: op(el), x: r.x, y: r.y, w: r.width, h: r.height, rot: Math.round(rotDeg * 10) / 10,
-                   text: el.innerText, runs: runs(el), align: cs.textAlign, lh: cs.lineHeight, color: cs.color, shadow: cs.textShadow, box };
+                   text: el.innerText, runs: runs(el), align: cs.textAlign, lh: cs.lineHeight === "normal" ? "normal" : parseFloat(cs.lineHeight) * scaleOf(el) + "px", color: cs.color, shadow: cs.textShadow, box };
         });
       }, t, tl));
     }

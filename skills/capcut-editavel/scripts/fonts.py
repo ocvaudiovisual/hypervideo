@@ -128,7 +128,7 @@ def _static(family, w, files):
         else: t = TTFont(exact[0][0]); t.flavor = None; t.save(out)   # woff/woff2 -> ttf
         return out
     if var:
-        f, _, _, _, _, ax = var[0]
+        f, _, _, _, ax = var[0]   # (arquivo, família, peso, itálico, eixo wght)
         t = TTFont(f)
         t = instancer.instantiateVariableFont(t, {"wght": max(ax[0], min(ax[1], w))})
         _set_names(t, family, w); t.flavor = None; t.save(out); return out
