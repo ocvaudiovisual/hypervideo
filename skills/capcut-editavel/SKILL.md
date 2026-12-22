@@ -40,12 +40,13 @@ python "<SKILL>/scripts/hf_to_capcut.py" "<pasta do projeto HyperFrames>" \
 - Depois: **feche e abra o CapCut** (ele só lê projetos e fontes novas ao iniciar) e abra o projeto na tela inicial.
 - Para conferir: player em tela cheia em alguns tempos, comparando com o MP4 final.
 - Ao terminar, mostre ao usuário o resumo que o script imprime (textos nativos, caixas nativas e por que outras ficaram no vídeo, ganho de volume, fontes instaladas).
+- Textos grandes ou pequenos demais num projeto já criado: `python "<SKILL>/scripts/ajustar_textos.py" "<NOME>" --fator 0.7 [--legenda 5]`, com o CapCut fechado. Guarda o original em `.bak-ajuste`.
 
 ## O que vai para a timeline
 
 | No vídeo | No CapCut | Editável |
 |---|---|---|
-| Cada `<video>` do index (+ áudio, `data-media-start`, volume, `muted`, fades) | um clipe por take; os que se sobrepõem vão em faixas de cima, na mesma ordem de pintura do HTML | corte, volume, tudo |
+| Cada `<video>` do index (+ áudio, `data-media-start`, volume e curva de volume, `muted`, fades, temperatura de cor) | um clipe por take; os que se sobrepõem vão em faixas de cima, na mesma ordem de pintura do HTML | corte, volume, tudo |
 | Movimento de câmera (zoom, panorâmica, rotação, fusão por opacidade), em qualquer elemento pai | quadros-chave de escala, posição, rotação e opacidade (simplificados) | tudo |
 | Take dentro de janela (`overflow:hidden`, `clip-path`) | recorte do CapCut | recorte |
 | Resto do index (fundo, moldura, logo, escurecimento) | uma camada **atrás** e/ou uma **na frente** dos takes; PNG se for parada, vídeo transparente se animar; a de trás é descartada se os takes cobrem a tela o tempo todo | mover, apagar |
@@ -55,7 +56,7 @@ python "<SKILL>/scripts/hf_to_capcut.py" "<pasta do projeto HyperFrames>" \
 | Caixas com contorno de outra cor, sombra/brilho, gradiente, ícone dentro, caixa que se mexe sozinha ou mais justa que o mínimo do CapCut | continuam na camada de vídeo | reexportar a camada |
 | Textos animados (contagem 0→N, texto que desliza/cresce o tempo todo) | continuam na camada de vídeo | reexportar a camada |
 | Legenda (cada linha) | texto nativo por linha; palavra destacada troca de cor quando a caixa de destaque entra | tudo |
-| Efeitos sonoros e música (`<audio>`) | um clipe por som, com tempo, ponto de início, volume e fades | tudo |
+| Efeitos sonoros e música (`<audio>`) | um clipe por som, com tempo, ponto de início, volume, curva de volume em quadros-chave e fades | tudo |
 
 Fontes: qualquer família usada nas composições. O script procura o arquivo no projeto, no computador e, se faltar, no Google Fonts; gera uma versão ESTÁTICA por peso (o CapCut desenharia fonte variável no peso mais fino) e instala na pasta de fontes do usuário (Windows: registra também). Família não encontrada cai na Montserrat (vem junto, licença OFL).
 
@@ -64,7 +65,8 @@ Fontes: qualquer família usada nas composições. O script procura o arquivo no
 - Caixas que ficaram no vídeo não crescem com o texto.
 - A revelação palavra a palavra da legenda e o desfoque de entrada viram o preset de entrada do CapCut.
 - Cantos arredondados de uma janela de vídeo viram canto reto (o recorte do CapCut é retangular) — dá para pôr uma máscara à mão.
-- Filtro de cor CSS, `object-fit: fill` (esticado) e curva de volume (`data-automation`) não vão: o script avisa.
+- Filtro de cor CSS e `object-fit: fill` (esticado) não vão. Volume animado no GSAP também não: use `data-automation`, de que vai só o volume. Do `data-color-grading` vai só a temperatura. O script avisa em todos os casos.
+- Fade menor que 1 quadro some quando o CapCut salva: use 0,07 s ou mais.
 - Movimento com curva (ease) vira trechos retos entre quadros-chave próximos — igual a olho, mas com mais pontos.
 - O limitador final do mix não vai junto (o script avisa se os picos podem distorcer).
 - O formato do projeto do CapCut é fechado (descoberto por engenharia reversa); uma atualização do CapCut pode exigir recalibrar.
@@ -79,6 +81,6 @@ Fontes: qualquer família usada nas composições. O script procura o arquivo no
 - `scripts/extract_index.mjs` — abre o `index.html` no Chrome headless (mídia bloqueada) e grava, a 15 fps, a caixa na tela, rotação, opacidade e área visível de cada `<video>`, mais a ordem de pintura e o que sobra no index (atrás/na frente dos takes).
 - `scripts/hf_to_capcut.py` — lê `index.html`, roda os extratores, grava `capcut__atras.html`/`capcut__frente.html` (index sem takes, sons e cenas), grava `compositions/<id>__cc.html` (texto editável transparente, caixas nativas sem fundo), renderiza `--format mov`, ajusta volume e monta o projeto.
 - `scripts/capcut_lib.py` — escreve o projeto: clona segmentos/materiais (`templates/pieces.json`) e a pasta-esqueleto (`templates/skeleton`) com ids novos. Regras do CapCut: `draft_info.id` == id da timeline principal (`Timelines/project.json`), ids únicos, entrada em `root_meta_info.json` (backup `.bak-capcut-editavel`). Quadro-chave usa o tempo da MÍDIA. Pasta de projetos: Mac `~/Movies/CapCut/User Data/Projects/com.lveditor.draft` (ou a da App Store), Windows `%LOCALAPPDATA%\CapCut\User Data\Projects\com.lveditor.draft`; `CAPCUT_DRAFTS_DIR` sobrescreve.
-- Calibração (`templates/calibration.json`, CapCut 9.9): fonte px = 5.17 × size × (W/1080) × (H/1920)^0.27 (o tamanho do texto depende do formato do quadro; medido em 9:16, 1:1, 4:3 e 16:9); letras = letter_spacing × 1.204 × fonte; linha = (1.21 + line_spacing × 1.209) × fonte; fundo: folga = (0.24 + 1.215 × background_width/height) × fonte de cada lado; cantos: background_round_radius 1 = metade do menor lado. Para recalibrar: projeto com "HH" de tamanho conhecido (e fundos com valores conhecidos) sobre uma cor lisa, medir no player em tela cheia.
+- Calibração (`templates/calibration.json`, CapCut 9.9): fonte px = 5.17 × size × (W/1080) × (H/1920)^0.27 (o tamanho do texto depende do formato do quadro; medido em 9:16, 1:1, 4:3 e 16:9); letras = letter_spacing × 1.204 × fonte; linha = (1.21 + line_spacing × 1.209) × fonte; fundo: folga = (0.24 + 1.215 × background_width/height) × fonte de cada lado; cantos: background_round_radius 1 = metade do menor lado. Temperatura: em `temperature`, medida no CapCut 10. Para recalibrar o texto: projeto com "HH" de tamanho conhecido (e fundos com valores conhecidos) sobre uma cor lisa, medir no player em tela cheia.
 - Se o CapCut mudar o formato e o projeto não abrir: compare `draft_info.json`/`Timelines/project.json` de um projeto feito à mão na versão nova e atualize `templates/pieces.json` + `templates/skeleton` (sem dados pessoais: caminhos, device_id, nomes).
-- Testes: `example/` (vertical, um take com zoom, título, legenda) e `example-horizontal/` (16:9, dois takes com fusão, panorâmica, janela com b-roll, logo, lower third, música com fade). Rode `make_assets.py` de cada um e converta.
+- Testes: `example/` (vertical, um take com zoom, título, legenda) e `example-horizontal/` (16:9, dois takes com fusão, panorâmica, janela com b-roll, logo, lower third, música com fade, curva de volume na voz e na música, temperatura de cor). Rode `make_assets.py` de cada um e converta.

@@ -2,7 +2,7 @@
 # As peças (segmentos/materiais) foram clonadas de projetos reais e ficam em ../templates/pieces.json; cada clone
 # ganha ids novos. Unidades do CapCut: tempo em microssegundos; posição transform x/y em [-1,1]
 # (x: -1 esquerda .. 1 direita; y: 1 topo .. -1 base), relativas à metade do quadro.
-import os, re, sys, json, copy, uuid, glob, shutil, platform, plistlib, subprocess
+import os, re, sys, json, copy, math, uuid, glob, shutil, platform, plistlib, subprocess
 
 SK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 P = json.load(open(os.path.join(SK, "templates", "pieces.json"), encoding="utf-8"))
@@ -81,6 +81,45 @@ def rgb01(css):
     """'rgb(1, 2, 3)' / 'rgba(1,2,3,.5)' -> ([r,g,b] 0-1, alpha)"""
     v = [float(x) for x in css[css.index("(") + 1:css.index(")")].replace("/", ",").split(",") if x.strip()]
     return [round(c / 255, 4) for c in v[:3]], (v[3] if len(v) > 3 else 1.0)
+def effect_path(resource_id):
+    """pasta do efeito no cache do CapCut; '' se ainda não foi baixado (aí o CapCut resolve pelo resource_id)"""
+    found = glob.glob(os.path.join(os.path.dirname(os.path.dirname(drafts_dir() or "")), "Cache", "effect", resource_id, "*"))
+    return next((json_path(p) for p in found if os.path.isdir(p) and not p.endswith("_tmp")), "")
+
+def volume_curve(raw, volume, dur):
+    """faixa "volume" do data-automation do HyperFrames -> [(tempo no clipe em s, ganho linear)], já multiplicada pelo
+    data-volume (é o que o HyperFrames toca; teto de +12 dB). [] se não houver. No CapCut o quadro-chave de volume é
+    ABSOLUTO: substitui o volume do clipe (medido num projeto exportado)."""
+    lane = next((l for l in json.loads(raw)["lanes"] if l["target"] == "volume"), None) if raw else None
+    top = 10 ** (12 / 20)
+    pts = sorted(((max(0.0, float(p["t"])), min(top, float(p["v"])), max(-1.0, min(1.0, float(p.get("curve") or 0))))
+                  for p in (lane or {}).get("points", [])), key=lambda p: p[0])
+    out = {}
+    for (t, v, bend), (t1, v1, _) in zip(pts, pts[1:] + pts[-1:]):
+        # shortcut: segmento curvo vira retas de 0,1 s; a curva desenhada no Studio (viaX/viaY) vira reta — amostrar se alguém usar
+        n = max(1, math.ceil((t1 - t) * 10)) if bend else 1
+        for k in range(n): out[t + (t1 - t) * k / n] = v + (v1 - v) * (k / n) ** 2 ** (2 * bend)
+    out = [(t, max(0.0, min(top, volume * v))) for t, v in sorted(out.items())]
+    while len(out) > 1 and out[-2][0] >= dur: out.pop()
+    if len(out) > 1 and out[-1][0] > dur:   # ponto depois do fim do clipe: corta no fim, com o valor da reta ali
+        (t0, v0), (t1, v1) = out[-2:]; out[-1] = (dur, v0 + (v1 - v0) * (dur - t0) / (t1 - t0))
+    return out
+
+def temperature(raw):
+    """data-color-grading do HyperFrames -> (temperature do CapCut, sobrou ajuste que não vai?). Compara vermelho e azul num
+    cinza claro (0,75), que é o que o controle de temperatura do CapCut muda (ver calibration.json)."""
+    g = json.loads(raw) if raw else {}
+    if g.get("enabled") is False: return 0.0, False
+    adj, cur = g.get("adjust") or {}, g.get("curves") or {}
+    def at(pts, x=0.75):
+        pts = sorted(pts or [[0, 0], [1, 1]])
+        (x0, y0), (x1, y1) = next(((p, q) for p, q in zip(pts, pts[1:]) if p[0] <= x <= q[0]), ([0, 0], [1, 1]))
+        return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    d = 0.16 * float(adj.get("temperature") or 0) + at(cur.get("red")) - at(cur.get("blue"))   # 0.16: shader do HyperFrames, ±0.08 em R e B
+    rest = [v for k, v in adj.items() if k != "temperature"] + [v for k, v in cur.items() if k not in ("red", "blue")] \
+        + [v for k, v in g.items() if k not in ("adjust", "curves", "intensity", "enabled")]
+    return max(-1.0, min(1.0, d * float(g.get("intensity", 1)) / CAL["temperature"]["rb_a_075"])), any(rest)
+
 def hex_color(css):
     c, a = rgb01(css)
     return "#" + "".join(f"{round(x * 255):02X}" for x in c), a
@@ -110,6 +149,8 @@ class Draft:
         self.W, self.H = width, height
         # o tamanho do texto no CapCut depende do formato do quadro (medido: 1080x1920=1, 1080x1080=0.856, 1440x1080=1.149, 1920x1080=1.515)
         self.text_k = (width / 1080) * (height / 1920) ** CAL.get("canvas_h_exp", 0.27)
+        # shortcut: do CapCut 10 em diante o 1920x1080 renderiza 1,47x maior que a tabela acima (9.9); só medido em 16:9, recalibrar outros horizontais ou se o CapCut mudar de novo
+        if width > height and int((capcut_version() or "10").split(".")[0]) >= 10: self.text_k *= 1.47
 
     # ------------------------------------------------------------ materiais e faixas
     def _refs(self, refs):
@@ -154,28 +195,37 @@ class Draft:
         f.update({"fade_in_duration": us(fade[0]), "fade_out_duration": us(fade[1])})
         self.D["materials"].setdefault("audio_fades", []).append(f); refs.append(f["id"])
 
-    def video(self, track, mat, src, start, length, render_index=0, volume=1.0, clip=None, kfs=None, fade=None):
+    @staticmethod
+    def _kfs(kfs):
+        """{'KFTypeVolume'|'KFTypeScaleX'|...: [(tempo NA MÍDIA em s, valor)]} -> common_keyframes do segmento"""
+        return [{"id": uid(), "material_id": "", "property_type": prop, "keyframe_list": [
+            {"id": uid(), "curveType": "Line", "time_offset": us(t), "left_control": {"x": 0.0, "y": 0.0},
+             "right_control": {"x": 0.0, "y": 0.0}, "values": [round(v, 5)], "string_value": "", "graphID": ""} for t, v in pts]}
+            for prop, pts in (kfs or {}).items()]
+
+    def video(self, track, mat, src, start, length, render_index=0, volume=1.0, clip=None, kfs=None, fade=None, temperature=0.0):
         """clip: {'scale','x','y','rot','alpha'} (x/y em unidades do CapCut, -1..1).
-        kfs: {'KFTypeScaleX'|'KFTypePositionX'|'KFTypePositionY'|'KFTypeRotation'|'KFTypeAlpha': [(tempo NA MÍDIA em s, valor)]}"""
+        kfs: {'KFTypeScaleX'|'KFTypePositionX'|'KFTypePositionY'|'KFTypeRotation'|'KFTypeAlpha'|'KFTypeVolume': [(tempo NA MÍDIA em s, valor)]}
+        temperature: ajuste nativo de cor, -1 (frio) .. 1 (quente)"""
         c = {"scale": 1.0, "x": 0.0, "y": 0.0, "rot": 0.0, "alpha": 1.0, **(clip or {})}
         s = copy.deepcopy(P["video_seg"])
         refs = self._refs(P["video_refs"])
         if fade and (fade[0] or fade[1]): self._fade(refs, fade)
+        if temperature:
+            e = copy.deepcopy(P["temperature"]); path = effect_path(e["resource_id"])
+            e.update({"id": uid(), "value": round(max(-1.0, min(1.0, temperature)), 4), "path": path, "lumi_hub_path": path and path + "/lumi_hub_path"})
+            self.D["materials"].setdefault("effects", []).append(e); refs.append(e["id"])
         s.update({"id": uid(), "material_id": mat, "extra_material_refs": refs,
                   "source_timerange": {"start": us(src), "duration": us(length)},
                   "target_timerange": {"start": us(start), "duration": us(length)},
                   "render_index": render_index, "track_render_index": self._ri(track),
-                  "volume": volume, "last_nonzero_volume": max(volume, 1.0), "common_keyframes": [], "keyframe_refs": []})
+                  "volume": volume, "last_nonzero_volume": max(volume, 1.0), "common_keyframes": self._kfs(kfs), "keyframe_refs": []})
         s["clip"] = {"scale": {"x": round(c["scale"], 5), "y": round(c["scale"], 5)}, "rotation": round(c["rot"], 3), "rotation3d": [],
                      "transform": {"x": round(c["x"], 5), "y": round(c["y"], 5)},
                      "flip": {"vertical": False, "horizontal": False}, "alpha": round(c["alpha"], 4)}
-        for prop, pts in (kfs or {}).items():   # o CapCut mede o quadro-chave no tempo da MÍDIA
-            s["common_keyframes"].append({"id": uid(), "material_id": "", "property_type": prop, "keyframe_list": [
-                {"id": uid(), "curveType": "Line", "time_offset": us(t), "left_control": {"x": 0.0, "y": 0.0},
-                 "right_control": {"x": 0.0, "y": 0.0}, "values": [round(v, 5)], "string_value": "", "graphID": ""} for t, v in pts]})
         track["segments"].append(s); return s
 
-    def audio(self, track, mat, start, length, volume=1.0, src=0.0, fade=None):
+    def audio(self, track, mat, start, length, volume=1.0, src=0.0, fade=None, kfs=None):
         s = copy.deepcopy(P["audio_seg"])
         refs = self._refs([(k, m) for k, m in P["audio_refs"] if k != "audio_fades"])
         if fade and (fade[0] or fade[1]): self._fade(refs, fade)
@@ -183,7 +233,7 @@ class Draft:
                   "source_timerange": {"start": us(src), "duration": us(length)},
                   "target_timerange": {"start": us(start), "duration": us(length)},
                   "track_render_index": self._ri(track), "volume": volume, "last_nonzero_volume": volume or 1.0,
-                  "common_keyframes": [], "keyframe_refs": []})
+                  "common_keyframes": self._kfs(kfs), "keyframe_refs": []})
         track["segments"].append(s); return s
 
     def text(self, track, start, length, runs, cx, cy, align="center", anim_in=None, anim_in_dur=0.4,
@@ -301,3 +351,17 @@ class Draft:
         root.setdefault("all_draft_store", []).insert(0, entry)
         json.dump(root, open(root_p, "w", encoding="utf-8"), ensure_ascii=False)
         return dst
+
+
+if __name__ == "__main__":   # python capcut_lib.py: confere as contas da curva de volume e da temperatura
+    lane = lambda *pts: json.dumps({"version": 1, "lanes": [{"target": "volume", "points": [dict(zip(("t", "v", "curve"), p)) for p in pts]}]})
+    near = lambda a, b: len(a) == len(b) and all(abs(x - y) < 1e-3 for p, q in zip(a, b) for x, y in zip(p, q))
+    assert volume_curve(None, 1, 5) == [] and volume_curve('{"version":1,"lanes":[{"target":"rate","points":[{"t":0,"v":1}]}]}', 1, 5) == []
+    assert near(volume_curve(lane((0, 1), (2, .5)), .4, 5), [(0, .4), (2, .2)])            # multiplica pelo data-volume
+    assert near(volume_curve(lane((0, 1), (1, 10)), 1, 5), [(0, 1), (1, 3.981)])           # teto de +12 dB
+    assert near(volume_curve(lane((0, 0), (4, 1), (9, 1)), 1, 2), [(0, 0), (2, .5)])       # nada depois do fim do clipe
+    c = volume_curve(lane((0, 0, 1), (1, 1)), 1, 5); assert len(c) == 11 and abs(c[5][1] - .0625) < 1e-3   # curva: 0,5^4
+    near = lambda raw, v, rest: abs(temperature(raw)[0] - v) < 0.01 and temperature(raw)[1] == rest
+    assert near(None, 0, False) and near('{"adjust":{"temperature":-1}}', -.364, False) and near('{"preset":"warm-daylight"}', 0, True)
+    assert near('{"curves":{"red":[[0,0],[1,0.905]],"blue":[[0,0],[0.4,0.48],[0.75,0.9],[1,1]]}}', -.5, False)
+    print("ok")

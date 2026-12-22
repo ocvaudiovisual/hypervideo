@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # Converte um projeto HyperFrames (index.html + compositions/) num projeto do CapCut desktop editável (Mac e Windows):
 #   · todos os takes do index (em sequência ou sobrepostos), com escala/posição/rotação/opacidade em quadros-chave,
-#     recorte, volume e fades
+#     recorte, volume (fixo ou em curva), fades e temperatura de cor
 #   · o que mais estiver no index (fundos, molduras, logos, escurecimentos) vira camada transparente atrás ou na frente
 #   · cada cena animada vira camada de vídeo transparente (ProRes 4444) SEM os textos editáveis
 #   · os textos fixos das cenas e as legendas viram TEXTO NATIVO do CapCut (fonte, cor, tamanho, posição e tempo iguais);
 #     caixas de cor sólida atrás deles viram o fundo nativo do texto (crescem junto com o texto)
 #   · textos animados (contagem, movimento contínuo) continuam dentro da camada de vídeo
-#   · efeitos sonoros: um clipe por som; volume ajustado para soar como o vídeo final (--reference)
+#   · efeitos sonoros e música: um clipe por som, com curva de volume; nível ajustado para soar como o vídeo final (--reference)
 # Uso: python hf_to_capcut.py <projeto> --name "NOME NO CAPCUT" [--media <pasta>] [--reference final.mp4] [--force-render]
 import sys as _sys, os as _os
 if _os.name == "nt" and not _sys.flags.utf8_mode:   # Windows: modo UTF-8 (acentos em caminhos, saídas do ffmpeg e console)
@@ -59,7 +59,7 @@ json.dump(manifest, open(FONTS_JSON, "w", encoding="utf-8"), ensure_ascii=False,
 # ------------------------------------------------------------------ 1 · ler o index.html
 idx = open(os.path.join(PROJ, "index.html"), encoding="utf-8").read()
 def attrs(tag):
-    return {k: html.unescape(v) for k, v in re.findall(r'([\w-]+)="([^"]*)"', tag)}
+    return {k: html.unescape(v or w) for k, v, w in re.findall(r"""([\w-]+)=(?:"([^"]*)"|'([^']*)')""", tag)}
 root = attrs(re.search(r'<div[^>]*data-composition-id="main"[^>]*>', idx).group(0))
 DUR = float(root["data-duration"])
 VW, VH = int(root.get("data-width", 1080)), int(root.get("data-height", 1920))
@@ -76,9 +76,29 @@ for m in re.finditer(r'<audio[^>]*>', idx):
     sfx.append({"src": os.path.join(PROJ, h["src"]), "start": float(h.get("data-start", 0)),
                 "dur": float(h.get("data-duration") or C.probe_dur(os.path.join(PROJ, h["src"]))),
                 "vol": 0.0 if "muted" in m.group(0) else float(h.get("data-volume", 1)),
-                "src_start": float(h.get("data-media-start") or h.get("data-playback-start") or 0),
+                "src_start": float(h.get("data-media-start") or h.get("data-playback-start") or 0), "automation": h.get("data-automation"),
                 "fade": (float(h.get("data-fade-in", 0)), float(h.get("data-fade-out", 0)))})
 avisos = []
+if re.search(r"[{,]\s*volume\s*:", idx): avisos.append("volume animado no GSAP não foi levado: use data-automation no <video>/<audio>")
+
+def curva(raw, vol, dur, nome):
+    """data-automation -> quadros-chave de volume [(tempo no clipe, ganho)]; avisa o que não tem equivalente"""
+    if not raw or vol <= 0: return []
+    try:
+        fora = sorted({l["target"] for l in json.loads(raw)["lanes"]} - {"volume"})
+        if fora: avisos.append(f"{nome}: automação de {', '.join(fora)} não foi levada (só a de volume vai)")
+        return C.volume_curve(raw, vol, dur)
+    except (ValueError, KeyError, TypeError) as e:
+        avisos.append(f"{nome}: data-automation ilegível ({e}); o volume ficou fixo"); return []
+
+def temperatura(raw, nome):
+    """data-color-grading -> temperature do CapCut; avisa se havia mais ajuste de cor, que não tem equivalente medido"""
+    try:
+        temp, resto = C.temperature(raw)
+        if resto: avisos.append(f"{nome}: do ajuste de cor (data-color-grading) só a temperatura foi levada; faça o resto no CapCut")
+        return temp
+    except (ValueError, AttributeError, TypeError, ZeroDivisionError) as e:
+        avisos.append(f"{nome}: data-color-grading não reconhecido ({e}); cor não levada"); return 0.0
 
 # takes, movimento de câmera e sobras do index (Chrome headless, quadro a quadro)
 IDXJ = os.path.join(WORK, "index.json")
@@ -202,7 +222,7 @@ def index_layer(side):
     hdoc = re.sub(r'<audio\b[^>]*>(\s*</audio>)?', '', idx)
     hdoc = re.sub(r'<div[^>]*data-composition-src="[^"]+"[^>]*>\s*</div>', '', hdoc, flags=re.S)
     # o render do HyperFrames desenha os vídeos por fora do CSS: troca cada <video> por um bloco vazio do mesmo tamanho
-    hdoc = re.sub(r'<video\b([^>]*)>(.*?)</video>', lambda m: "<div" + re.sub(r'\s(src|data-has-audio|data-volume|data-media-start|data-playback-start)="[^"]*"', "", m.group(1)).replace(" muted", "") + "></div>", hdoc, flags=re.S)
+    hdoc = re.sub(r'<video\b([^>]*)>(.*?)</video>', lambda m: "<div" + re.sub(r"""\s(src|data-has-audio|data-volume|data-media-start|data-playback-start|data-automation|data-color-grading)=("[^"]*"|'[^']*')""", "", m.group(1)).replace(" muted", "") + "></div>", hdoc, flags=re.S)
     other = [l["selector"] for l in I["leaves"] if l["side"] != side]
     css = "\n".join(f"{s} {{ visibility: hidden !important; }}" for s in other)
     if side == "front":
@@ -228,7 +248,10 @@ for v in I["videos"]:
     v["path"] = put(v["path_src"], "takes/" + os.path.basename(v["src"]))
     v["vol"] = 0.0 if v["muted"] else v["volume"]
     v["len"] = min(v["duration"], C.probe_dur(v["path"]) - v["mediaStart"], DUR - v["start"])
-for s in sfx: s["path"] = put(s["src"], "sfx/" + os.path.basename(s["src"]))
+    v["curve"] = curva(v["automation"], v["vol"], v["len"], v["selector"])
+for s in sfx:
+    s["path"] = put(s["src"], "sfx/" + os.path.basename(s["src"]))
+    s["curve"] = curva(s["automation"], s["vol"], s["dur"], os.path.basename(s["src"]))
 
 # ------------------------------------------------------------------ 5 · volume: mesmo nível do vídeo final
 def loudness(cmd_inputs, filt):
@@ -240,11 +263,17 @@ def loudness(cmd_inputs, filt):
 def has_audio(p):
     return bool(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", p],
                                capture_output=True, text=True).stdout.strip())
+def volume_expr(vol, curve):
+    """opções do filtro volume do ffmpeg: ganho fixo ou a curva em retas (soma de trechos: "if" aninhado estoura o limite do ffmpeg)"""
+    if not curve: return f"{vol}"
+    parts = [f"{curve[0][1]:.5f}*lt(t,{curve[0][0]:.4f})", f"{curve[-1][1]:.5f}*gte(t,{curve[-1][0]:.4f})"]
+    parts += [f"gte(t,{t0:.4f})*lt(t,{t1:.4f})*({v0:.5f}+(t-{t0:.4f})*{(v1 - v0) / (t1 - t0):.6f})" for (t0, v0), (t1, v1) in zip(curve, curve[1:])]
+    return f"'{'+'.join(parts)}':eval=frame"
 gain = 1.0
 if a.reference or a.target_lufs is not None:
     ins, parts = [], []
-    clips = [(v["path"], v["start"], v["mediaStart"], v["len"], v["vol"]) for v in I["videos"] if v["vol"] > 0 and has_audio(v["path"])]
-    clips += [(s["path"], s["start"], s["src_start"], s["dur"], s["vol"]) for s in sfx if s["vol"] > 0]
+    clips = [(v["path"], v["start"], v["mediaStart"], v["len"], volume_expr(v["vol"], v["curve"])) for v in I["videos"] if v["vol"] > 0 and has_audio(v["path"])]
+    clips += [(s["path"], s["start"], s["src_start"], s["dur"], volume_expr(s["vol"], s["curve"])) for s in sfx if s["vol"] > 0]
     for k, (p, st, ss, ln, vol) in enumerate(clips):
         ins += ["-i", p]
         parts.append(f"[{k}:a]atrim={ss}:{ss + ln},asetpts=PTS-STARTPTS,volume={vol},adelay={int(st * 1000)}:all=1[a{k}]")
@@ -291,10 +320,14 @@ ri = 0
 if BACK:   # o que está atrás vira a faixa principal; os takes vão por cima
     tr = d.track("video"); d.video(tr, d.media(BACK[0], BACK[1], w=VW, h=VH), 0, 0, DUR, ri); ri += 1
 # uma pilha de faixas por nível de pintura: quem está por cima no HTML fica em faixa de cima no CapCut
+# nível de pintura só conta entre takes que se sobrepõem no tempo (takes em sequência ficam na mesma faixa)
+_ov = lambda a, b: a["start"] < b["start"] + b["len"] - 1e-3 and b["start"] < a["start"] + a["len"] - 1e-3
+for v in I["videos"]: v["_r"] = sum(1 for o in I["videos"] if o is not v and o.get("rank", 0) < v.get("rank", 0) and _ov(o, v))
+for v in I["videos"]: v["rank"] = v.pop("_r")
 ranks = sorted({v.get("rank", 0) for v in I["videos"]})
 take_lanes = {r: Lanes("video", first_main=(not BACK and r == ranks[0])) for r in ranks}
 TOL = {"KFTypeScaleX": 0.004, "KFTypePositionX": 0.002, "KFTypePositionY": 0.002, "KFTypeRotation": 0.3, "KFTypeAlpha": 0.02}
-n_kf = 0
+n_kf = n_temp = 0
 for v in sorted(I["videos"], key=lambda x: (x.get("rank", 0), x["start"])):
     if v["len"] <= 0.02: continue
     mw, mh = v["mw"], v["mh"]
@@ -327,19 +360,20 @@ for v in sorted(I["videos"], key=lambda x: (x.get("rank", 0), x["start"])):
             crop = ((vx0 - x0) / W, (vy0 - y0) / H, (vx1 - x0) / W, (vy1 - y0) / H)
     if v["objectFit"] == "fill" and abs(mid["w"] / mw - mid["h"] / mh) > 0.01: avisos.append(f"{v['selector']}: object-fit fill (esticado) virou 'cover' no CapCut")
     if v["filter"] not in ("none", ""): avisos.append(f"{v['selector']}: filtro de cor ({v['filter']}) não foi levado — aplique um ajuste no CapCut")
-    if v["automation"]: avisos.append(f"{v['selector']}: curva de volume (data-automation) não foi levada")
+    if v["curve"]: kfs["KFTypeVolume"] = [(v["mediaStart"] + t, g * gain) for t, g in v["curve"]]
+    temp = temperatura(v["grading"], v["selector"]); n_temp += bool(temp)
     tr, k = take_lanes[v.get("rank", 0)].get(v["start"], v["start"] + v["len"])
     k += sum(len(take_lanes[r].tracks) for r in ranks if r < v.get("rank", 0))
     d.video(tr, d.media(v["path"], "video", has_audio=has_audio(v["path"]), w=mw, h=mh, crop=crop), v["mediaStart"], v["start"], v["len"], ri + k,
             round(v["vol"] * gain, 4), clip={"scale": first["KFTypeScaleX"], "x": first["KFTypePositionX"], "y": first["KFTypePositionY"],
-                                             "rot": first["KFTypeRotation"], "alpha": first["KFTypeAlpha"]}, kfs=kfs, fade=(v["fadeIn"], v["fadeOut"]))
+                                             "rot": first["KFTypeRotation"], "alpha": first["KFTypeAlpha"]}, kfs=kfs, fade=(v["fadeIn"], v["fadeOut"]), temperature=temp)
 ri += max(1, sum(len(l.tracks) for l in take_lanes.values()))
 if FRONT:
     tr = d.track("video", True); d.video(tr, d.media(FRONT[0], FRONT[1], w=VW, h=VH), 0, 0, DUR, ri); ri += 1
 
 scene_lanes = Lanes("video")
 cap_lane = Lanes("video")
-for h in sorted(hosts, key=lambda x: x["start"]):
+for h in sorted(hosts, key=lambda x: (bool(x["caption"]), x["start"])):   # cenas antes: a faixa da legenda fica por cima
     if h["id"] not in layers: continue
     f, kind = layers[h["id"]]
     ln = min(h["dur"], DUR - h["start"]) if kind == "photo" else min(h["dur"], C.probe_dur(f), DUR - h["start"])
@@ -382,7 +416,8 @@ for h in hosts:
 sfx_lanes = Lanes("audio", overlay=False)
 for s in sorted(sfx, key=lambda x: x["start"]):
     tr, _ = sfx_lanes.get(s["start"], s["start"] + s["dur"] + .01)
-    d.audio(tr, d.media(s["path"], "audio"), s["start"], s["dur"], round(s["vol"] * gain, 4), src=s["src_start"], fade=s["fade"])
+    d.audio(tr, d.media(s["path"], "audio"), s["start"], s["dur"], round(s["vol"] * gain, 4), src=s["src_start"], fade=s["fade"],
+            kfs={"KFTypeVolume": [(s["src_start"] + t, g * gain) for t, g in s["curve"]]} if s["curve"] else None)
 
 dst = d.save(cover_from=I["videos"][0]["path"] if I["videos"] else None)
 units_all = [u for h in hosts for u in T.get(h["id"], {}).get("units", [])]
@@ -392,6 +427,7 @@ print(json.dumps({"projeto": dst, "midias": MEDIA, "takes": len(I["videos"]), "q
                   "camada_atras": bool(BACK), "camada_frente": bool(FRONT), "camadas_de_cena": len(layers),
                   "textos_nativos": n_txt, "caixas_nativas": n_bg, "caixas_na_camada_de_video_por": boxes_video,
                   "textos_que_ficaram_no_video": sum(1 for u in units_all if u["kind"] not in EDIT), "sons": len(sfx),
+                  "curvas_de_volume": sum(bool(x["curve"]) for x in I["videos"] + sfx), "takes_com_temperatura": n_temp,
                   "ganho_volume_db": round(20 * math.log10(gain), 1), "fontes": {k: sorted(v) for k, v in manifest.items()}},
                  ensure_ascii=False, indent=1))
 print("\nPronto. Feche e abra o CapCut para o projeto aparecer na lista.")

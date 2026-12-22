@@ -20,14 +20,17 @@
     <div id="root" data-composition-id="main" data-start="0" data-duration="9" data-width="1920" data-height="1080">
       <div id="bg"></div>
       <div id="stage">
-        <video id="take1" class="clip take" src="assets/take1.mp4" data-start="0" data-duration="5" data-media-start="1" data-track-index="0" data-has-audio="true" data-volume="1"></video>
+        <video id="take1" class="clip take" src="assets/take1.mp4" data-start="0" data-duration="5" data-media-start="1" data-track-index="0" data-has-audio="true" data-volume="1"
+          data-automation='{"version":1,"lanes":[{"target":"volume","points":[{"t":0,"v":1},{"t":1.95,"v":1},{"t":2,"v":3.16},{"t":3,"v":3.16},{"t":3.05,"v":1}]}]}'
+          data-color-grading='{"curves":{"red":[[0,0],[1,0.905]],"blue":[[0,0],[0.4,0.48],[0.75,0.9],[1,1]]}}'></video>
         <video id="take2" class="clip take" src="assets/take2.mp4" data-start="4.5" data-duration="4.5" data-track-index="1" muted></video>
       </div>
       <div id="pip"><video id="broll" class="clip" src="assets/broll.mp4" data-start="2" data-duration="3" data-media-start="2" data-track-index="2" muted></video></div>
       <div id="logo"></div>
       <div id="lower" data-composition-id="lower" data-composition-src="compositions/lower.html"
         data-start="0.5" data-duration="4" data-track-index="4" data-width="1920" data-height="1080" style="z-index:10"></div>
-      <audio id="music" class="clip" src="assets/music.wav" data-start="0" data-duration="9" data-track-index="6" data-volume="0.4" data-fade-in="1" data-fade-out="2"></audio>
+      <audio id="music" class="clip" src="assets/music.wav" data-start="0" data-duration="9" data-track-index="6" data-volume="0.4" data-fade-in="1" data-fade-out="2"
+        data-automation="{&quot;version&quot;:1,&quot;lanes&quot;:[{&quot;target&quot;:&quot;volume&quot;,&quot;points&quot;:[{&quot;t&quot;:0,&quot;v&quot;:0.18},{&quot;t&quot;:4.6,&quot;v&quot;:0.18},{&quot;t&quot;:5,&quot;v&quot;:1}]}]}"></audio>
     </div>
     <script>
       const tl = gsap.timeline({ paused: true });

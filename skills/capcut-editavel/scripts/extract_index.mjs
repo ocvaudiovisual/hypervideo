@@ -72,7 +72,7 @@ try {
       videos: vids.map(v => ({ selector: sel(v), src: v.getAttribute("src"), start: +(v.dataset.start || 0), duration: +(v.dataset.duration || 0),
         mediaStart: +(v.dataset.mediaStart || v.dataset.playbackStart || 0), volume: v.dataset.volume != null ? +v.dataset.volume : 1,
         muted: v.muted || v.hasAttribute("muted"), fadeIn: +(v.dataset.fadeIn || 0), fadeOut: +(v.dataset.fadeOut || 0),
-        rank: vids.filter(o => o !== v && before(o, v)).length, objectFit: getComputedStyle(v).objectFit, filter: getComputedStyle(v).filter, automation: v.hasAttribute("data-automation") })),
+        rank: vids.filter(o => o !== v && before(o, v)).length, objectFit: getComputedStyle(v).objectFit, filter: getComputedStyle(v).filter, automation: v.getAttribute("data-automation"), grading: v.getAttribute("data-color-grading") })),
       leaves: leaves.map(l => ({ selector: sel(l), side: side(l) })),
       rootBg: getComputedStyle(root).backgroundColor + " " + getComputedStyle(root).backgroundImage,
     };

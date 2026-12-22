@@ -13,6 +13,11 @@
   "radius_unit": "fração de metade do menor lado da caixa",
   "medido": "CapCut 9.9 mac, 2026-12-09: caixa sem folga = texto + 0.24em de cada lado; cada unidade de background_width/height soma 1.215em de cada lado; background_round_radius 1 = metade do menor lado (pílula)"
  },
+ "temperature": {
+  "rb_a_075": 0.44,
+  "ln_rb": 0.59,
+  "medido": "CapCut 10 mac, 2026-12-22, take original contra o vídeo exportado em 3 clipes: em -0.5 o vermelho fica × 0.90, o verde igual e o azul × 1.20. rb_a_075: quanto (R - B) de um cinza claro 0.75 muda por unidade; ln_rb: quanto muda ln(R/B) dos tons claros por unidade."
+ },
  "canvas_h_exp": 0.27,
  "canvas_nota": "px por size = px_per_size * (W/1080) * (H/1920)^canvas_h_exp — medido em 1080x1920, 1080x1080, 1440x1080 e 1920x1080 (CapCut 9.9, 2026-12-09)"
 }
