@@ -11,7 +11,7 @@ Drop your footage in a folder and ask Claude to *"edit this video"*. Claude:
 3. **Reads your brand and references.** It picks up logo colors, fonts, brand guide, and the pacing and caption style of videos you like. Then it writes a style guide (`ESTILO.md`) for you to approve.
 4. **Transcribes** locally, for free and offline.
 5. **Plans** cuts, titles, charts, zooms and sound effects, for one full video or several short clips (Reels/Shorts). It waits for your approval.
-6. **Edits** in HyperFrames following the guide, with sound from real recordings.
+6. **Edits** in HyperFrames following the guide, with sound from real recordings. It measures voice and color take by take and evens them out before showing you.
 7. **Delivers** the MP4 plus a **fully editable CapCut project** for fine-tuning.
 
 Already have a finished HyperFrames video? It skips straight to step 7.
@@ -20,9 +20,9 @@ Already have a finished HyperFrames video? It skips straight to step 7.
 
 - **Text and captions** become native CapCut text, with the same font, weight, color, size, position, rotation and timing.
 - **Solid-color tags** become the text's native background and grow with the text.
-- **Every take** lands on the timeline: in sequence, overlapping or picture-in-picture. Zoom, pan, rotation and crossfades become keyframes. Crop, volume and fades come along too.
+- **Every take** lands on the timeline: in sequence, overlapping or picture-in-picture. Zoom, pan, rotation and crossfades become keyframes. Crop, volume, color temperature and fades come along too.
 - **Animated graphics, backgrounds, frames and logos** become transparent layers.
-- **Sound effects and music** become one clip per sound, with volume matched to the final render.
+- **Sound effects and music** become one clip per sound, with volume matched to the final render. Where the music rises and dips, the keyframes come along.
 - **Fonts** are downloaded or generated, then installed automatically.
 - **Any format** works: vertical, horizontal or square.
 
@@ -93,7 +93,7 @@ The skills talk to you in Portuguese by default. Ask in English and Claude follo
 - **Word-by-word caption reveal** becomes a CapCut entry preset.
 - **Some graphics stay baked into the video layer** and don't grow with the text: counters, continuously moving text, and boxes with an outline, glow or gradient.
 - **Rounded corners** on a picture-in-picture window become square.
-- **Color filters and volume curves** are not carried over. The converter warns you when it finds them.
+- **Color:** only the temperature is carried over. The converter warns you when there was more.
 - **The final master limiter** is not reproduced.
 
 ## Caveats

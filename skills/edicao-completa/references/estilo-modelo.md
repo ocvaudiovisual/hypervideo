@@ -16,9 +16,9 @@
 
 ## Ritmo (das referências)
 - Cortes por minuto: <n> · plano médio <s> s
-- Pausas: cortar acima de <s> s
-- Zoom: <quando, quanto (ex.: 1.0→1.12 em frases fortes), suave ou seco>
-- Transições: <corte seco | flash | deslize…>
+- Pausas: cortar a partir de <0,2> s, deixando <0,15> s
+- Zoom: <quando, quanto (ex.: 1.0→1.25 lento no take inteiro, só em take de 2 s ou mais), suave ou seco>
+- Transições: <corte seco | nativa do CapCut na virada de bloco…>
 
 ## Legendas
 - Estilo: <palavra a palavra | frase | 2 linhas> · caixa alta? <sim/não>
@@ -31,7 +31,7 @@
 - Elementos recorrentes das referências: <ex.: setas desenhadas, sublinhado, emojis, cards>
 
 ## Som
-- Música: <estilo, volume baixo sob a voz> · SFX: <whoosh nas transições, pop nos letreiros…>
+- Música: <estilo; ~15 dB abaixo da voz, sobe onde ninguém fala> · SFX: <pop nas palavras de destaque, whoosh nas transições…>
 - Volume final: <-14 LUFS para redes>
 
 ## Proibido / cuidado

@@ -9,8 +9,10 @@ O plano vira roteiro que o usuário aprova **antes** de qualquer trabalho pesado
 - Candidatos automáticos a corte (só ponto de partida — leia o contexto antes de aceitar):
 
   ```bash
-  python "<skill>/scripts/candidatos.py" "TRABALHO/<nome>" --pausa 1.5
+  python "<skill>/scripts/candidatos.py" "TRABALHO/<nome>" --pausa 0.2
   ```
+
+  Bruto longo: comece com `--pausa 1.5`. Depois de escolher os trechos, pegue as pausas curtas deles em `TRABALHO/<nome>.silencios.json`, que lista tudo a partir de 0,2 s.
 
 ## 1. Entender o assunto
 
@@ -19,28 +21,36 @@ Leia a transcrição inteira. Anote tema, público e blocos (abertura, tópicos,
 ## 2. Que vídeo(s) sai(em) daqui
 
 - **Vídeo inteiro editado** (YouTube, aula, podcast): o bruto todo, limpo.
-- **Vários cortes curtos** (Reels/Shorts/TikTok): escolha trechos que se sustentam sozinhos — começam com gancho forte nos 3 primeiros segundos, têm uma ideia completa e terminam numa frase de fechamento. Duração do guia (padrão 30–60 s). Dê a cada corte número, título, início/fim e o gancho.
+- **Vários cortes curtos** (Reels/Shorts/TikTok): escolha trechos que se sustentam sozinhos — começam com gancho nos 3 primeiros segundos, têm uma ideia completa e terminam numa frase de fechamento. Duração do guia (padrão 30–60 s). Dê a cada corte número, título, início/fim e o gancho.
+
+**Gancho**: a frase mais concreta e vivida da fala (uma dor, uma cena, em geral em 1ª pessoa), mesmo que esteja no fim do bruto. Não use a conclusão nem a moral. Fora também a pergunta de quem entrevista, o preâmbulo e o "né?".
 
 Se o usuário não disse qual, pergunte junto com o formato (vertical 9:16, horizontal 16:9, quadrado 1:1, 4:5).
 
 ## 3. Cortes dentro do trecho
 
-- **pausa**: silêncio acima do guia (padrão 1,5 s em vídeo longo, 0,4 s em corte curto); deixe 0,2–0,3 s de respiro.
+- **pausa**: silêncio de 0,2 s ou mais; deixe ~0,15 s de respiro. Só fica mais quando é gesto ou movimento de câmera de propósito (~0,5 s), ou quando o guia pede fala mais solta (aula, podcast).
 - **repeticao**: mesma ideia duas vezes seguidas; fica a melhor (em geral a última).
 - **retomada**: frase começada, interrompida e recomeçada.
 - **erro**: tropeço, tosse, "corta isso", ajuste de câmera, conversa fora.
 - **enrolacao**: trecho que não acrescenta (sugira com cuidado e diga por quê).
 
-Tempos exatos, tirados da transcrição.
+Tempos exatos, tirados da transcrição. O corte entra 0,1 a 0,17 s antes da primeira palavra.
+
+No Mac com chip Apple, `python3 "<skill>/scripts/limpar_falas.py" "BRUTOS/<video>" <início> <fim>` (em segundos) já devolve os trechos a manter, sem muletas, gaguejos e pausas. Precisa do pacote `mlx-whisper`: peça autorização para instalar.
 
 ## 4. Elementos visuais
 
-- **letreiro**: nome e cargo, título de bloco, frase de efeito, termo técnico.
-- **grafico**: números, comparações, porcentagens, evolução no tempo.
+- **letreiro**: nome e cargo (confirme com o usuário quem é quem), título de bloco, termo técnico, palavra grande. A palavra grande diz o benefício concreto, não a expressão de efeito.
+- **grafico**: números, comparações, porcentagens, evolução no tempo. Em tela cheia, só depois de a pessoa aparecer falando, em cima da palavra.
 - **lista**: quando a fala enumera.
-- **zoom**: ênfase, emoção, piada, ponto-chave — com moderação.
-- **broll**: imagem de apoio quando a fala cita algo visual (só se houver material ou o usuário topar gerar/buscar).
+- **zoom**: lento em todo take de 2 s ou mais; take de até 1,5 s fica parado.
+- **broll**: imagem de apoio quando a fala cita algo visual (só se houver material ou o usuário topar gerar/buscar). Varie pessoas e takes, e não amplie take vertical para encher quadro horizontal.
+- **depoimento** em vídeo dinâmico: só a frase mais forte (1,7 a 4,4 s), com ~2 s de rosto e depois imagem de apoio.
+- **trilha**: onde ela sobe (vãos sem fala, tela final) e onde troca.
 - **sfx**: onde um som reforça (entrada de letreiro, virada, impacto). O desenho fino do som vem depois.
+
+Tamanhos, volumes e tempos de cada um: `acabamento.md`.
 
 Na descrição, o texto exato que aparece na tela e o porquê.
 

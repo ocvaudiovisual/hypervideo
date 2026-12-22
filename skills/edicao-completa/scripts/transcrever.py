@@ -4,13 +4,15 @@
 #   <nome>.frases.json      [{id, inicio, fim, inicio_s, fim_s, texto}]
 #   <nome>.palavras.json    [{inicio_s, fim_s, palavra}]  (para legenda palavra a palavra; só com faster-whisper)
 #   <nome>.srt              legenda
-#   <nome>.silencios.json   pausas de 0,7 s ou mais
+#   <nome>.silencios.json   pausas de 0,2 s ou mais
 # Motor: whisper.cpp (whisper-cli + modelo ggml) se existir; senão faster-whisper (Mac, Windows, Linux).
 # Uso: python transcrever.py <video> [--saida TRABALHO] [--idioma pt] [--motor auto|whispercpp|faster] [--modelo large-v3-turbo]
 import sys as _sys, os as _os
 if _os.name == "nt" and not _sys.flags.utf8_mode:   # Windows: modo UTF-8 (acentos em caminhos, saídas do ffmpeg e console)
     import subprocess as _sp; _sys.exit(_sp.call([_sys.executable, "-X", "utf8", *_sys.argv]))
-import os, re, sys, json, shutil, argparse, subprocess, tempfile
+import os, sys, json, shutil, argparse, subprocess, tempfile
+
+from medir_takes import rms10, corte_voz, trechos, db
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SK = os.path.dirname(HERE)
@@ -54,17 +56,10 @@ if not subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_
 print(">> extraindo áudio...", flush=True)
 subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", a.video, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wav], check=True)
 
-print(">> pausas (>= 0,7 s)...", flush=True)
-log = subprocess.run(["ffmpeg", "-i", wav, "-af", "silencedetect=noise=-35dB:d=0.7", "-f", "null", "-"], capture_output=True, text=True).stderr
-silencios, ini = [], None
-for ln in log.splitlines():
-    m = re.search(r"silence_start: ([\d.]+)", ln)
-    if m: ini = float(m.group(1)); continue
-    m = re.search(r"silence_end: ([\d.]+)", ln)
-    if m and ini is not None:
-        f = float(m.group(1))
-        silencios.append({"inicio": ts(ini), "fim": ts(f), "inicio_s": round(ini, 3), "fim_s": round(f, 3), "duracao_s": round(f - ini, 2)})
-        ini = None
+print(">> pausas (>= 0,2 s)...", flush=True)
+som = rms10("-i", wav); corte = corte_voz(som)
+silencios = [{"inicio": ts(i / 100), "fim": ts(f / 100), "inicio_s": i / 100, "fim_s": f / 100, "duracao_s": round((f - i) / 100, 2)}
+             for i, f in trechos([db(e) <= corte for e in som], 2) if f - i >= 20]
 
 print(f">> transcrevendo com {motor} (pode levar alguns minutos)...", flush=True)
 segs, palavras = [], []

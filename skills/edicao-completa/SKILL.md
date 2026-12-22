@@ -86,11 +86,12 @@ Carregue a skill **hyperframes** (e **hyperframes-cli** para comandos) e siga as
 - Cada `<video>` é um take com `data-start`/`data-duration`/`data-media-start`; cortes do plano viram takes em sequência. Zoom/movimento de câmera via GSAP no elemento do vídeo ou num pai.
 - Legenda palavra a palavra: use `TRABALHO/<nome>.palavras.json`.
 - Textos em elementos de texto de verdade (não imagem), com fonte e cor em CSS: assim viram texto editável no CapCut.
+- Fala, zoom, cor, trilha, efeitos, textos, transições e final: siga `<SKILL>/references/acabamento.md`. Com os takes no lugar, rode `medir_takes.py` (está lá) e nivele voz e cor antes de mostrar.
 - Antes de renderizar, confira quadros-chave com `npx hyperframes snapshot` e `npx hyperframes check`; mostre 2–3 quadros ao usuário.
 
 ## 8. Som e render
 
-- Efeitos sonoros e música: skill **real-sound** (gravações reais licenciadas; nada sintetizado) e **earshot** para ouvir/conferir antes de dizer como soa. Coloque como `<audio>` no `index.html`.
+- Efeitos sonoros e música: skill **real-sound** (gravações reais licenciadas; nada sintetizado) e **earshot** para ouvir/conferir antes de dizer como soa. Coloque como `<audio>` no `index.html`, com os volumes do `acabamento.md`.
 - Render: `npx hyperframes render` → `FINAL/<nome>.mp4`. Mostre ao usuário e ajuste o que ele pedir.
 
 ## 9. Levar ao CapCut (o fim)
@@ -101,7 +102,7 @@ Carregue a skill **capcut-editavel** e rode o conversor no projeto HyperFrames, 
 python3 "<CAPCUT_SKILL>/scripts/hf_to_capcut.py" "TRABALHO/<id>" --name "<NOME>" --reference "FINAL/<nome>.mp4" --media "FINAL/CAPCUT/<nome>"
 ```
 
-Peça ao usuário para **fechar e abrir o CapCut** e abrir o projeto. Mostre o resumo do conversor (textos editáveis, caixas nativas, avisos) e diga o que fica fácil de ajustar lá: textos, legendas, cores, tempos, volume, cortes.
+Peça ao usuário para **fechar e abrir o CapCut** e abrir o projeto. Mostre o resumo do conversor (textos editáveis, caixas nativas, avisos) e diga o que fica fácil de ajustar lá: textos, legendas, cores, tempos, volume, cortes. Liste também, com os tempos, o que só o CapCut faz: transições nativas e takes que precisam de **Remover fundo**.
 
 ## Ao final
 

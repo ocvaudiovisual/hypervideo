@@ -11,7 +11,7 @@ Você coloca o vídeo gravado numa pasta e pede ao Claude: *"edita esse vídeo"*
 3. **lê sua marca e suas referências**: cores do logo, fontes, manual, ritmo e estilo de legenda dos vídeos que você gosta, e monta um guia de estilo (`ESTILO.md`) para você aprovar;
 4. **transcreve** localmente, grátis e offline;
 5. **planeja** cortes, letreiros, gráficos, zooms e efeitos sonoros, vídeo inteiro ou vários cortes curtos (Reels/Shorts), e espera sua aprovação;
-6. **edita** no HyperFrames seguindo o guia, com som de gravações reais;
+6. **edita** no HyperFrames seguindo o guia, com som de gravações reais, e mede voz e cor take a take para nivelar antes de mostrar;
 7. **entrega** o MP4 e um **projeto no CapCut com tudo editável** para os ajustes finos.
 
 Já tem um vídeo pronto feito em HyperFrames? Ele pula direto para o passo 7.
@@ -20,9 +20,9 @@ Já tem um vídeo pronto feito em HyperFrames? Ele pula direto para o passo 7.
 
 - **Textos e legendas** viram texto nativo do CapCut, com a mesma fonte, peso, cor, tamanho, posição, rotação e tempo.
 - **Etiquetas de cor sólida** viram o fundo nativo do texto e crescem junto com ele.
-- **Todos os takes** entram na timeline, em sequência, sobrepostos ou em janela. Zoom, panorâmica, rotação e fusões viram quadros-chave; recorte, volume e fades também vão.
+- **Todos os takes** entram na timeline, em sequência, sobrepostos ou em janela. Zoom, panorâmica, rotação e fusões viram quadros-chave; recorte, volume, temperatura de cor e fades também vão.
 - **Grafismos animados**, fundos, molduras e logos viram camadas transparentes.
-- **Efeitos sonoros e música** viram um clipe por som, com o volume igual ao do vídeo final.
+- **Efeitos sonoros e música** viram um clipe por som, com o volume igual ao do vídeo final. Onde a música sobe e desce, vão os quadros-chave.
 - **Fontes** são baixadas ou geradas e instaladas sozinhas.
 - Funciona em qualquer formato: vertical, horizontal ou quadrado.
 
@@ -87,7 +87,7 @@ Instaladas à parte, dos autores oficiais: skills do HyperFrames (`heygen-com/hy
 
 - No CapCut, a revelação palavra a palavra da legenda vira o efeito de entrada do CapCut.
 - Contadores (0→100), textos em movimento contínuo e caixas com contorno, brilho ou gradiente continuam na camada de vídeo e não crescem com o texto.
-- Cantos arredondados de uma janela de vídeo viram canto reto; filtro de cor e curva de volume não vão (o conversor avisa).
+- Cantos arredondados de uma janela de vídeo viram canto reto; de cor, só a temperatura vai (o conversor avisa quando havia mais).
 - O limitador final do áudio não vai junto.
 
 ## Avisos
