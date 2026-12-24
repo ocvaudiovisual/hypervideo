@@ -20,10 +20,15 @@
 - Zoom: <quando, quanto (ex.: 1.0→1.25 lento no take inteiro, só em take de 2 s ou mais), suave ou seco>
 - Transições: <corte seco | nativa do CapCut na virada de bloco…>
 
+## Movimento (de `movimento.py`)
+- Entrada: <por elemento: de onde vem, duração, passa do ponto?, desfoque?> · Saída: <…>
+- Troca de cena: <ex.: a câmera corre para o lado e traz a próxima cena, 0,4 s>
+- Batida: <livre | cortes no tempo, blocos no compasso>
+
 ## Legendas
 - Estilo: <palavra a palavra | frase | 2 linhas> · caixa alta? <sim/não>
 - Fonte/tamanho/cor: <…> · palavra em destaque: <cor/caixa>
-- Posição: <ex.: terço inferior, acima da área de botões da rede> · nunca cobrir o rosto
+- Posição: <ex.: terço inferior, dentro da área segura (ver acabamento.md)> · nunca cobrir o rosto
 
 ## Letreiros e grafismos
 - Letreiro de nome: <forma, cor, animação de entrada>

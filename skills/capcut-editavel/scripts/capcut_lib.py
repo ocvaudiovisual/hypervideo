@@ -200,8 +200,13 @@ class Draft:
              "is_default_name": True, "track_color_tag": "", "segments": []}
         self.D["tracks"].append(t); return t
 
-    def media(self, path, kind="video", dur=None, has_audio=False, w=None, h=None, crop=None):
-        """crop: (x0, y0, x1, y1) em fração da mídia (0-1) — recorte do CapCut"""
+    def media(self, path, kind="video", dur=None, has_audio=False, w=None, h=None, crop=None, library=None):
+        """crop: (x0, y0, x1, y1) em fração da mídia (0-1) — recorte do CapCut. library: material de um som da biblioteca do CapCut
+        (sons_capcut.py); entra na timeline como efeito dela, e não como arquivo solto"""
+        if library:
+            m = copy.deepcopy(library); m["id"] = uid("som")
+            if not os.path.isfile(m.get("path", "")): m["path"] = json_path(path)
+            self.D["materials"].setdefault("audios", []).append(m); return m["id"]
         if kind == "audio":
             m = copy.deepcopy(P["audio_mat"])
             m.update({"id": uid("som"), "path": json_path(path), "type": "music", "name": os.path.splitext(os.path.basename(path))[0],

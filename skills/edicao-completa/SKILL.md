@@ -59,11 +59,19 @@ python3 "<SKILL>/scripts/referencias.py" "REFERÊNCIAS VISUAIS" --saida TRABALHO
 
 (Use o Python do `<SKILL>/.venv` se existir: ele tem fontTools e lê nome/peso das fontes.)
 
-Depois **olhe de verdade**: abra com Read cada logo, PDF do manual (por páginas), imagem de referência e as folhas de contato `TRABALHO/referencias/*.jpg`. Para referência que é link, use a skill **watch-video** se existir, ou peça um download/print. Anote: paleta, fontes, ritmo (cortes por minuto), estilo de legenda (tamanho, cor, posição, palavra destacada), letreiros, transições, zoom, uso de SFX/música.
+Depois **olhe de verdade**: abra com Read cada logo, PDF do manual (por páginas), imagem de referência e as folhas de contato `TRABALHO/referencias/*.jpg`. Para referência que é link, use a skill **watch-video** se existir, ou peça um download/print. Anote: paleta, fontes, ritmo (cortes por minuto), movimento, estilo de legenda (tamanho, cor, posição, palavra destacada), letreiros, transições, zoom, uso de SFX/música.
+
+Se a referência é de motion ou tem animação marcante, veja também **como** as coisas se movem:
+
+```bash
+python3 "<SKILL>/scripts/movimento.py" "REFERÊNCIAS VISUAIS/<ref>.mp4" --saida "TRABALHO/referencias/<ref>_mov"
+```
+
+Abra as folhas (quadros seguidos de cada animação) e anote por tipo de elemento: de onde entra, quanto dura, se passa do ponto e volta, se borra, como sai, o que se move junto. Copie a ideia e o ritmo, não a arte.
 
 ## 4. Guia de estilo (`ESTILO.md` na raiz do projeto)
 
-Preencha `<SKILL>/references/estilo-modelo.md` com o que achou (cores em HEX reais, fontes reais, números medidos das referências) e salve como `ESTILO.md`. Se já existir um guia, atualize em vez de recriar. Mostre um resumo curto e peça aprovação. Ele vale para todos os vídeos do projeto.
+Preencha `<SKILL>/references/estilo-modelo.md` com o que achou (cores em HEX reais, fontes reais, números medidos das referências) e salve como `ESTILO.md`. Se já existir um guia, atualize em vez de recriar. Mostre um resumo curto e peça aprovação. Quando o vídeo é guiado por referência de motion, mostre um **mood board** em vez do resumo: por estilo, quadros da referência ao lado de 2 ou 3 quadros feitos com o material do usuário e a fala que cada um acompanha, mais um teste animado de 10 a 20 s com a música. Edite só depois do sim. Ele vale para todos os vídeos do projeto.
 
 ## 5. Transcrever
 
@@ -82,7 +90,7 @@ Siga `<SKILL>/references/plano.md`: vídeo inteiro ou vários cortes curtos, cor
 Carregue a skill **hyperframes** (e **hyperframes-cli** para comandos) e siga as regras dela. Um projeto por saída em `TRABALHO/<id>/`. Regras desta skill por cima:
 
 - Tudo do `ESTILO.md`: cores, fontes (arquivos de `IDENTIDADE VISUAL/` ou Google Fonts), legenda, ritmo, letreiros.
-- Legenda e grafismo **nunca cobrem o rosto**; respeite a área segura da plataforma (botões do Reels/TikTok embaixo e à direita).
+- Legenda e grafismo **nunca cobrem o rosto**; todo o principal dentro da área segura, com as medidas de `acabamento.md`.
 - Cada `<video>` é um take com `data-start`/`data-duration`/`data-media-start`; cortes do plano viram takes em sequência. Zoom/movimento de câmera via GSAP no elemento do vídeo ou num pai.
 - Legenda palavra a palavra: use `TRABALHO/<nome>.palavras.json`.
 - Textos em elementos de texto de verdade (não imagem), com fonte e cor em CSS: assim viram texto editável no CapCut.
@@ -91,8 +99,8 @@ Carregue a skill **hyperframes** (e **hyperframes-cli** para comandos) e siga as
 
 ## 8. Som e render
 
-- Efeitos sonoros e música: skill **real-sound** (gravações reais licenciadas; nada sintetizado) e **earshot** para ouvir/conferir antes de dizer como soa. Coloque como `<audio>` no `index.html`, com os volumes do `acabamento.md`.
-- Render: `npx hyperframes render` → `FINAL/<nome>.mp4`. Mostre ao usuário e ajuste o que ele pedir.
+- Efeitos sonoros: primeiro os da biblioteca do CapCut que o usuário já tem (`sons_capcut.py`, em `acabamento.md`). O que faltar, e a música: skill **real-sound** (gravações reais licenciadas; nada sintetizado) e **earshot** para ouvir/conferir antes de dizer como soa. Coloque como `<audio>` no `index.html`, com os volumes do `acabamento.md`.
+- Render: `npx hyperframes render` → `FINAL/<nome>.mp4`. Rode `conferir_tela.py` (`acabamento.md`, "Área segura e leitura"), corrija e só então mostre ao usuário e ajuste o que ele pedir.
 
 ## 9. Levar ao CapCut (o fim)
 
@@ -103,6 +111,8 @@ python3 "<CAPCUT_SKILL>/scripts/hf_to_capcut.py" "TRABALHO/<id>" --name "<NOME>"
 ```
 
 Peça ao usuário para **fechar e abrir o CapCut** e abrir o projeto. Mostre o resumo do conversor (textos editáveis, caixas nativas, avisos) e diga o que fica fácil de ajustar lá: textos, legendas, cores, tempos, volume, cortes. Liste também, com os tempos, o que só o CapCut faz: transições nativas e takes que precisam de **Remover fundo**.
+
+**Ajuste depois de entregue** (o usuário pediu uma mudança e o projeto já está no CapCut): nunca crie V2. Mude o HyperFrames e rode o mesmo comando com `--atualizar`, com o CapCut fechado. O que ele editou à mão fica; conte o que o relatório listou em "mantidos_como_voce_deixou".
 
 ## Ao final
 

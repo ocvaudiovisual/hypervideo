@@ -43,6 +43,9 @@ if not os.path.isfile(os.path.join(PROJ, "index.html")): raise SystemExit(f"não
 if not check.run(verbose=False):
     check.run(verbose=True); raise SystemExit(1)
 NPX = shutil.which("npx")
+_, _dst = C.Draft(a.name)._folder()   # descobre antes dos renders, que demoram
+if os.path.exists(_dst) != a.atualizar:
+    raise SystemExit(f"não achei o projeto {_dst}: rode sem --atualizar para criar" if a.atualizar else f"já existe: {_dst} — para mudar este projeto use --atualizar; para um vídeo novo use outro nome")
 if a.atualizar and C.capcut_open(): raise SystemExit("feche o CapCut antes de atualizar: ele grava por cima do projeto ao fechar")
 
 MEDIA = os.path.abspath(a.media or os.path.join(PROJ, "capcut", "midias"))
@@ -253,6 +256,8 @@ for v in I["videos"]:
     v["curve"] = curva(v["automation"], v["vol"], v["len"], v["selector"])
 for s in sfx:
     s["path"] = put(s["src"], "sfx/" + os.path.basename(s["src"]))
+    lib = s["src"] + ".capcut.json"   # som da biblioteca do CapCut (sons_capcut.py)
+    s["library"] = json.load(open(lib, encoding="utf-8")) if os.path.exists(lib) else None
     s["curve"] = curva(s["automation"], s["vol"], s["dur"], os.path.basename(s["src"]))
 
 # ------------------------------------------------------------------ 5 · volume: mesmo nível do vídeo final
@@ -422,7 +427,7 @@ sfx_lanes = Lanes("audio", overlay=False)
 for s in sorted(sfx, key=lambda x: x["start"]):
     tr, _ = sfx_lanes.get(s["start"], s["start"] + s["dur"] + .01)
     C.key("som:" + (s["id"] or os.path.basename(s["path"])))
-    d.audio(tr, d.media(s["path"], "audio"), s["start"], s["dur"], round(s["vol"] * gain, 4), src=s["src_start"], fade=s["fade"],
+    d.audio(tr, d.media(s["path"], "audio", library=s["library"]), s["start"], s["dur"], round(s["vol"] * gain, 4), src=s["src_start"], fade=s["fade"],
             kfs={"KFTypeVolume": [(s["src_start"] + t, g * gain) for t, g in s["curve"]]} if s["curve"] else None)
 
 BASE = os.path.join(WORK, "base_" + re.sub(r'[<>:"/\\|?*]', "-", a.name) + ".json")   # última geração, para o --atualizar saber o que mudou
@@ -438,7 +443,7 @@ for w in avisos: print("aviso:", w)
 print(json.dumps({"projeto": dst, "midias": MEDIA, "takes": len(I["videos"]), "quadros_chave": n_kf,
                   "camada_atras": bool(BACK), "camada_frente": bool(FRONT), "camadas_de_cena": len(layers),
                   "textos_nativos": n_txt, "caixas_nativas": n_bg, "caixas_na_camada_de_video_por": boxes_video,
-                  "textos_que_ficaram_no_video": sum(1 for u in units_all if u["kind"] not in EDIT), "sons": len(sfx),
+                  "textos_que_ficaram_no_video": sum(1 for u in units_all if u["kind"] not in EDIT), "sons": len(sfx), "sons_da_biblioteca_do_capcut": sum(bool(s["library"]) for s in sfx),
                   "curvas_de_volume": sum(bool(x["curve"]) for x in I["videos"] + sfx), "takes_com_temperatura": n_temp,
                   "ganho_volume_db": round(20 * math.log10(gain), 1), "fontes": {k: sorted(v) for k, v in manifest.items()}},
                  ensure_ascii=False, indent=1))

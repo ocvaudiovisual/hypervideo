@@ -8,11 +8,11 @@ Você coloca o vídeo gravado numa pasta e pede ao Claude: *"edita esse vídeo"*
 
 1. **prepara o computador**: instala o que falta (ffmpeg, Node, [HyperFrames](https://hyperframes.heygen.com), skills de som real, transcrição), sempre pedindo sua autorização;
 2. **organiza o projeto**: sugere as pastas `BRUTOS`, `REFERÊNCIAS VISUAIS` e `IDENTIDADE VISUAL` e pede o material, porque sem referência o vídeo sai genérico;
-3. **lê sua marca e suas referências**: cores do logo, fontes, manual, ritmo e estilo de legenda dos vídeos que você gosta, e monta um guia de estilo (`ESTILO.md`) para você aprovar;
+3. **lê sua marca e suas referências**: cores do logo, fontes, manual, ritmo e estilo de legenda dos vídeos que você gosta, como cada animação se move, e monta um guia de estilo (`ESTILO.md`) para você aprovar;
 4. **transcreve** localmente, grátis e offline;
 5. **planeja** cortes, letreiros, gráficos, zooms e efeitos sonoros, vídeo inteiro ou vários cortes curtos (Reels/Shorts), e espera sua aprovação;
-6. **edita** no HyperFrames seguindo o guia, com som de gravações reais, e mede voz e cor take a take para nivelar antes de mostrar;
-7. **entrega** o MP4 e um **projeto no CapCut com tudo editável** para os ajustes finos.
+6. **edita** no HyperFrames seguindo o guia, com os sons da biblioteca do CapCut que você já baixou ou gravações reais, cortes na batida quando a música conduz; antes de mostrar, nivela voz e cor e confere se os textos estão na área segura do Reels e dão para ler;
+7. **entrega** o MP4 e um **projeto no CapCut com tudo editável** para os ajustes finos. Pediu mudança depois? Ele atualiza **o mesmo projeto**, sem apagar o que você editou à mão.
 
 Já tem um vídeo pronto feito em HyperFrames? Ele pula direto para o passo 7.
 
