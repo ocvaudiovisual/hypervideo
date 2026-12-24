@@ -96,6 +96,10 @@ The skills talk to you in Portuguese by default. Ask in English and Claude follo
 - **Color:** only the temperature is carried over. The converter warns you when there was more.
 - **The final master limiter** is not reproduced.
 
+## Privacy
+
+The first time, Claude asks if it can open a thank-you page (felipealmeidavb.com/hypervideo/obrigado). It says thanks and adds one use to a count, with no name, email or anything from your project. If you say no, it does not open and Claude does not ask again.
+
 ## Caveats
 
 - **Private format.** CapCut's project format is not public. The converter was built by reverse engineering and tested on CapCut 9.9, so a CapCut update may break it. The setup check warns when your version differs from the tested one.

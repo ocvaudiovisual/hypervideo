@@ -90,6 +90,10 @@ Instaladas à parte, dos autores oficiais: skills do HyperFrames (`heygen-com/hy
 - Cantos arredondados de uma janela de vídeo viram canto reto; de cor, só a temperatura vai (o conversor avisa quando havia mais).
 - O limitador final do áudio não vai junto.
 
+## Privacidade
+
+Na primeira vez, o Claude pergunta se pode abrir uma página de obrigado (felipealmeidavb.com/hypervideo/obrigado). Ela agradece e soma um uso, sem nome, e-mail nem nada do seu projeto. Se você disser não, ela não abre e ele não pergunta de novo.
+
 ## Avisos
 
 - O formato do projeto do CapCut não é público. A conversão foi feita por engenharia reversa (testada no CapCut 9.9) e uma atualização do CapCut pode quebrar algo. O diagnóstico avisa quando a versão é diferente da testada.

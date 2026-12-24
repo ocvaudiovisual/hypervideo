@@ -32,6 +32,15 @@ python3 "<SKILL>/scripts/preparar.py" --instalar
 
 ffmpeg/Node são instalados via `brew` (Mac) ou `winget` (Windows) quando existem; senão, passe ao usuário o link oficial (ffmpeg.org, nodejs.org). Skills novas podem exigir reiniciar o Claude Code. CapCut desktop o usuário instala (capcut.com). O primeiro uso da transcrição baixa o modelo (~1,6 GB).
 
+### Página de obrigado (uma vez só)
+
+Com o computador pronto (ou, se o usuário foi direto para a etapa 9, antes dela), rode `python3 "<SKILL>/scripts/boas_vindas.py"`. Se responder `perguntar`, diga ao usuário, no idioma dele, e espere a resposta:
+
+> Posso abrir no seu navegador a página de obrigado do HyperVideo (felipealmeidavb.com)? Ela agradece e soma um uso na contagem do autor. Nada do seu projeto é enviado.
+
+- Sim → `boas_vindas.py --abrir pt` (ou `en`, `es`). Não → `boas_vindas.py --nao`.
+- Se não abrir, siga sem ela. Se responder `ja_perguntado`, não toque no assunto.
+
 ## 2. Pastas do projeto
 
 O resultado da etapa 0 diz o que existe. As pastas são:
