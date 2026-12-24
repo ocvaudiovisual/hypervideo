@@ -2,7 +2,7 @@
 # As peças (segmentos/materiais) foram clonadas de projetos reais e ficam em ../templates/pieces.json; cada clone
 # ganha ids novos. Unidades do CapCut: tempo em microssegundos; posição transform x/y em [-1,1]
 # (x: -1 esquerda .. 1 direita; y: 1 topo .. -1 base), relativas à metade do quadro.
-import os, re, sys, json, copy, math, uuid, glob, shutil, platform, plistlib, subprocess
+import os, re, sys, json, copy, math, time, uuid, glob, shutil, platform, plistlib, subprocess
 
 SK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 P = json.load(open(os.path.join(SK, "templates", "pieces.json"), encoding="utf-8"))
@@ -73,7 +73,23 @@ def install_font(src):
 
 
 # ------------------------------------------------------------------ utilidades
-def uid(): return str(uuid.uuid4()).upper()
+# ids estáveis: com key("take:#v1") antes de cada peça, a mesma peça ganha os mesmos ids em toda geração do projeto.
+# É o que deixa a atualização (juntar.py) saber qual clipe é qual depois que o usuário mexeu no projeto.
+_KEY, _SEEN = None, {}
+def key(k):
+    """identidade da próxima peça; k repetido ganha número"""
+    global _KEY
+    n = _SEEN[k] = _SEEN.get(k, 0) + 1; _KEY = f"{k}#{n}"
+def uid(label=None):
+    if _KEY is None or label is None: return str(uuid.uuid4()).upper()
+    n = _SEEN[(_KEY, label)] = _SEEN.get((_KEY, label), 0) + 1
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"hypervideo/{_KEY}/{label}/{n}")).upper()
+def capcut_open():
+    """o CapCut está aberto? (ele regrava o projeto por cima ao fechar)"""
+    try:
+        if WIN: return "CapCut.exe" in subprocess.run(["tasklist", "/FI", "IMAGENAME eq CapCut.exe"], capture_output=True, text=True, errors="ignore").stdout
+        return subprocess.run(["pgrep", "-x", "CapCut"], capture_output=True).returncode == 0
+    except OSError: return False
 def us(t): return int(round(t * US))
 def probe_dur(p):
     return float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", p]))
@@ -124,6 +140,24 @@ def hex_color(css):
     c, a = rgb01(css)
     return "#" + "".join(f"{round(x * 255):02X}" for x in c), a
 
+def shadow(css, scale=1.0):
+    """text-shadow do navegador -> (cor '#RRGGBB', opacidade, distância, desfoque, ângulo) da sombra nativa; None se não há.
+    A sombra do CapCut é uma só e bem mais forte que a do navegador com os mesmos números (medido no CapCut 10 sobre fundos lisos,
+    desfoques de 8 a 45 px, textos de 70 e 170 px). Várias sombras viram uma: cor média, opacidades somadas."""
+    B = CAL["shadow"]; L = []
+    for m in re.finditer(r"(rgba?\([^)]*\))\s+(-?[\d.]+)px\s+(-?[\d.]+)px\s+([\d.]+)px", css or ""):
+        c, a = rgb01(m.group(1)); x, y, blur = [float(v) * scale for v in m.groups()[1:]]
+        if a > 0: L.append((c, a, x, y, blur))
+    if not L: return None
+    tot = sum(l[1] for l in L); mean = lambda f: sum(f(l) * l[1] for l in L) / tot
+    # sem desfoque a sombra é chapada e a opacidade vale igual; a partir de blur_soft_px vale alpha_soft dela
+    alpha = sum(a * max(B["alpha_soft"], 1 - (1 - B["alpha_soft"]) * blur / B["blur_soft_px"]) for _, a, _, _, blur in L)
+    x, y = mean(lambda l: l[2]), mean(lambda l: l[3])
+    dist = math.hypot(x, y)
+    return ("#" + "".join(f"{round(mean(lambda l: l[0][i]) * 255):02X}" for i in range(3)), round(min(1.0, alpha), 3),
+            round(dist * B["distance_per_px"], 2), round(min(B["blur_max"], max(l[4] for l in L) * B["blur_per_px"]), 3),
+            round(math.degrees(math.atan2(-y, x)), 1) if dist else -90.0)
+
 # fontes: (família, peso) -> arquivo .ttf estático instalado. Preenchido por fonts.resolve() no hf_to_capcut.
 FONT_MAP = {}
 def font_path(family, weight=500):
@@ -156,12 +190,13 @@ class Draft:
     def _refs(self, refs):
         out = []
         for kind, m in refs:
-            m = copy.deepcopy(m); m["id"] = uid()
+            m = copy.deepcopy(m); m["id"] = uid(kind)
             self.D["materials"].setdefault(kind, []).append(m); out.append(m["id"])
         return out
 
     def track(self, ttype, overlay=False):
-        t = {"id": uid(), "type": ttype, "flag": 2 if (overlay and ttype == "video") else 0, "attribute": 0, "name": "",
+        n = sum(t["type"] == ttype for t in self.D["tracks"])
+        t = {"id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"hypervideo/faixa/{ttype}/{n}")).upper(), "type": ttype, "flag": 2 if (overlay and ttype == "video") else 0, "attribute": 0, "name": "",
              "is_default_name": True, "track_color_tag": "", "segments": []}
         self.D["tracks"].append(t); return t
 
@@ -169,16 +204,16 @@ class Draft:
         """crop: (x0, y0, x1, y1) em fração da mídia (0-1) — recorte do CapCut"""
         if kind == "audio":
             m = copy.deepcopy(P["audio_mat"])
-            m.update({"id": uid(), "path": json_path(path), "type": "music", "name": os.path.splitext(os.path.basename(path))[0],
+            m.update({"id": uid("som"), "path": json_path(path), "type": "music", "name": os.path.splitext(os.path.basename(path))[0],
                       "duration": us(dur if dur is not None else probe_dur(path)), "category_name": "local", "music_id": "", "app_id": 0, "source_platform": 0})
             self.D["materials"].setdefault("audios", []).append(m)
         else:
             m = copy.deepcopy(P["video_mat"])
             photo = kind == "photo"
-            m.update({"id": uid(), "path": json_path(path), "type": "photo" if photo else "video",
+            m.update({"id": uid("midia"), "path": json_path(path), "type": "photo" if photo else "video",
                       "duration": 10800000000 if photo else us(dur if dur is not None else probe_dur(path)),
                       "has_audio": has_audio, "width": w or self.W, "height": h or self.H,
-                      "material_name": os.path.basename(path), "unique_id": "", "local_material_id": str(uuid.uuid4())})
+                      "material_name": os.path.basename(path), "unique_id": "", "local_material_id": uid("local").lower()})
             if crop:
                 x0, y0, x1, y1 = [round(v, 5) for v in crop]
                 m["crop"] = {"upper_left_x": x0, "upper_left_y": y0, "upper_right_x": x1, "upper_right_y": y0,
@@ -191,15 +226,15 @@ class Draft:
 
     def _fade(self, refs, fade):
         """fade de áudio (entrada, saída em s) num material audio_fades novo, ligado ao segmento"""
-        f = copy.deepcopy(next(m for k, m in P["audio_refs"] if k == "audio_fades")); f["id"] = uid()
+        f = copy.deepcopy(next(m for k, m in P["audio_refs"] if k == "audio_fades")); f["id"] = uid("fade")
         f.update({"fade_in_duration": us(fade[0]), "fade_out_duration": us(fade[1])})
         self.D["materials"].setdefault("audio_fades", []).append(f); refs.append(f["id"])
 
     @staticmethod
     def _kfs(kfs):
         """{'KFTypeVolume'|'KFTypeScaleX'|...: [(tempo NA MÍDIA em s, valor)]} -> common_keyframes do segmento"""
-        return [{"id": uid(), "material_id": "", "property_type": prop, "keyframe_list": [
-            {"id": uid(), "curveType": "Line", "time_offset": us(t), "left_control": {"x": 0.0, "y": 0.0},
+        return [{"id": uid(prop), "material_id": "", "property_type": prop, "keyframe_list": [
+            {"id": uid(prop + "/ponto"), "curveType": "Line", "time_offset": us(t), "left_control": {"x": 0.0, "y": 0.0},
              "right_control": {"x": 0.0, "y": 0.0}, "values": [round(v, 5)], "string_value": "", "graphID": ""} for t, v in pts]}
             for prop, pts in (kfs or {}).items()]
 
@@ -213,9 +248,9 @@ class Draft:
         if fade and (fade[0] or fade[1]): self._fade(refs, fade)
         if temperature:
             e = copy.deepcopy(P["temperature"]); path = effect_path(e["resource_id"])
-            e.update({"id": uid(), "value": round(max(-1.0, min(1.0, temperature)), 4), "path": path, "lumi_hub_path": path and path + "/lumi_hub_path"})
+            e.update({"id": uid("temperatura"), "value": round(max(-1.0, min(1.0, temperature)), 4), "path": path, "lumi_hub_path": path and path + "/lumi_hub_path"})
             self.D["materials"].setdefault("effects", []).append(e); refs.append(e["id"])
-        s.update({"id": uid(), "material_id": mat, "extra_material_refs": refs,
+        s.update({"id": uid("clipe"), "material_id": mat, "extra_material_refs": refs,
                   "source_timerange": {"start": us(src), "duration": us(length)},
                   "target_timerange": {"start": us(start), "duration": us(length)},
                   "render_index": render_index, "track_render_index": self._ri(track),
@@ -229,7 +264,7 @@ class Draft:
         s = copy.deepcopy(P["audio_seg"])
         refs = self._refs([(k, m) for k, m in P["audio_refs"] if k != "audio_fades"])
         if fade and (fade[0] or fade[1]): self._fade(refs, fade)
-        s.update({"id": uid(), "material_id": mat, "extra_material_refs": refs,
+        s.update({"id": uid("clipe"), "material_id": mat, "extra_material_refs": refs,
                   "source_timerange": {"start": us(src), "duration": us(length)},
                   "target_timerange": {"start": us(start), "duration": us(length)},
                   "track_render_index": self._ri(track), "volume": volume, "last_nonzero_volume": volume or 1.0,
@@ -242,7 +277,7 @@ class Draft:
         ('\\n' quebra linha). cx, cy: centro do texto em px do quadro. letter_px: espaço extra entre letras (CSS letter-spacing
         em px). line_px: altura de linha (CSS line-height em px), usada quando o texto tem mais de uma linha.
         bg: caixa atrás do texto {'color': 'rgb(..)', 'pad_x': px, 'pad_y': px, 'radius': px, 'box_w': px, 'box_h': px} — vira o fundo nativo do
-        texto no CapCut (cresce junto com o texto)."""
+        texto no CapCut (cresce junto com o texto). shadow: resultado de shadow()."""
         text, styles, pos = "", [], 0
         for r in runs:
             s = r["s"]; n = len(s.encode("utf-16-le")) // 2
@@ -261,7 +296,7 @@ class Draft:
         letter = round(letter_px / (LETTER_EM * fpx), 4) if letter_px else 0.0
         line = round((line_px / fpx - LINE_BASE) / LINE_EM, 4) if (line_px and "\n" in text) else 0.0
         m = copy.deepcopy(P["text_mat"])
-        m.update({"id": uid(), "content": json.dumps({"styles": styles, "text": text}, ensure_ascii=False),
+        m.update({"id": uid("texto"), "content": json.dumps({"styles": styles, "text": text}, ensure_ascii=False),
                   "font_size": main["size"], "text_size": 30, "font_path": main["font"]["path"], "fonts": [],
                   "alignment": {"left": 0, "start": 0, "center": 1, "right": 2, "end": 2}.get(align, 1),
                   "line_spacing": line, "letter_spacing": letter, "fixed_width": -1.0, "fixed_height": -1.0,
@@ -269,17 +304,24 @@ class Draft:
         if bg:
             m.update(self._bg(bg, fpx))
         if shadow:
-            m.update({"has_shadow": True, "shadow_color": "#000000", "shadow_alpha": shadow, "shadow_distance": 3.0, "shadow_smoothing": 0.6})
+            col, al, dist, blur, ang = shadow; rad = math.radians(ang)
+            for st in styles:   # o CapCut desenha a sombra do trecho; os campos do material são os que aparecem no painel
+                st["shadows"] = [{"content": {"solid": {"color": [round(int(col[i:i + 2], 16) / 255, 4) for i in (1, 3, 5)]}, "render_type": "solid"},
+                                  "alpha": al, "distance": dist, "diffuse": round(blur / 18, 5), "angle": ang, "thickness_projection_enable": False,
+                                  "thickness_projection_distance": 0, "thickness_projection_angle": -90}]
+            m.update({"content": json.dumps({"styles": styles, "text": text}, ensure_ascii=False), "has_shadow": True, "shadow_color": col,
+                      "shadow_alpha": al, "shadow_distance": dist, "shadow_smoothing": blur, "shadow_angle": ang,
+                      "shadow_point": {"x": round(dist / 5.5 * math.cos(rad), 4), "y": round(dist / 5.5 * math.sin(rad), 4)}})
         else:
             m.update({"has_shadow": False})
         self.D["materials"].setdefault("texts", []).append(m)
         anims = []
         if anim_in and anim_in in P["text_anims"]:
             a = copy.deepcopy(P["text_anims"][anim_in]); a["start"] = 0; a["duration"] = us(min(anim_in_dur, length * .5)); anims.append(a)
-        am = copy.deepcopy(P["text_refs"][0][1]); am["id"] = uid(); am["animations"] = anims
+        am = copy.deepcopy(P["text_refs"][0][1]); am["id"] = uid("animacao"); am["animations"] = anims
         self.D["materials"].setdefault("material_animations", []).append(am)
         s = copy.deepcopy(P["text_seg"])
-        s.update({"id": uid(), "material_id": m["id"], "extra_material_refs": [am["id"]],
+        s.update({"id": uid("clipe"), "material_id": m["id"], "extra_material_refs": [am["id"]],
                   "source_timerange": {"start": 0, "duration": us(length)},
                   "target_timerange": {"start": us(start), "duration": us(length)},
                   "render_index": render_index, "track_render_index": self._ri(track), "common_keyframes": [], "keyframe_refs": []})
@@ -300,19 +342,49 @@ class Draft:
                 "background_horizontal_offset": 0.0, "background_vertical_offset": 0.0}
 
     # ------------------------------------------------------------ gravação
-    def save(self, cover_from=None):
-        D = self.D
+    def _folder(self):
         DRAFTS = drafts_dir()
         if not DRAFTS: raise SystemExit("pasta de projetos do CapCut não encontrada — abra o CapCut uma vez ou defina CAPCUT_DRAFTS_DIR")
+        return DRAFTS, os.path.join(DRAFTS, re.sub(r'[<>:"/\\|?*]', "-", self.name).rstrip(". "))   # nome de pasta válido também no Windows
+
+    def update(self, base_path, backup_dir):
+        """leva para o projeto que já existe só o que mudou desde a última geração (base_path); o que o usuário editou fica.
+        Devolve (pasta, relatório)."""
+        import juntar
+        DRAFTS, dst = self._folder()
+        if not os.path.isdir(dst): raise SystemExit(f"não achei o projeto {dst} — rode sem --atualizar para criar")
+        if not os.path.exists(base_path): raise SystemExit("este projeto foi criado por uma versão antiga do conversor, sem os dados para juntar as edições. "
+                                                            "Crie com outro nome uma vez; a partir daí --atualizar funciona")
+        if capcut_open(): raise SystemExit("feche o CapCut antes: ele grava por cima do projeto ao fechar")
+        tl = json.load(open(os.path.join(dst, "Timelines", "project.json"), encoding="utf-8"))["main_timeline_id"]
+        alvos = [os.path.join(dst, *p) for p in (("draft_info.json",), ("draft_content.json",), ("Timelines", tl, "draft_info.json"), ("Timelines", tl, "draft_content.json"))]
+        atual = max((p for p in alvos[:2] if os.path.exists(p)), key=os.path.getmtime)   # no Windows o CapCut pode usar o draft_content
+        user = json.load(open(atual, encoding="utf-8")); base = json.load(open(base_path, encoding="utf-8"))
+        new, rel = juntar.juntar(user, base, self.D)
+        copia = os.path.join(backup_dir, f"{os.path.basename(dst)} {time.strftime('%Y-%m-%d %H%M%S')}")
+        shutil.copytree(dst, copia); rel["copia_de_seguranca"] = copia
+        body = json.dumps(new, ensure_ascii=False)
+        for p in alvos:
+            with open(p + ".novo", "w", encoding="utf-8") as f: f.write(body)
+            os.replace(p + ".novo", p)
+        for p, achar in ((os.path.join(dst, "draft_meta_info.json"), lambda j: [j]),
+                         (os.path.join(DRAFTS, "root_meta_info.json"), lambda j: [e for e in j.get("all_draft_store", []) if e.get("draft_fold_path") == json_path(dst)])):
+            j = json.load(open(p, encoding="utf-8"))
+            for e in achar(j): e["tm_duration"] = new["duration"]
+            with open(p + ".novo", "w", encoding="utf-8") as f: json.dump(j, f, ensure_ascii=False)
+            os.replace(p + ".novo", p)
+        return dst, rel
+
+    def save(self, cover_from=None):
+        D = self.D
+        DRAFTS, dst = self._folder()
         D["duration"] = max((sg["target_timerange"]["start"] + sg["target_timerange"]["duration"]) for t in D["tracks"] for sg in t["segments"])
         for t in D["tracks"]:
             seg = sorted(t["segments"], key=lambda s: s["target_timerange"]["start"])
             for a, b in zip(seg, seg[1:]):
                 assert a["target_timerange"]["start"] + a["target_timerange"]["duration"] <= b["target_timerange"]["start"] + 2, f"sobreposição na faixa {t['type']}"
-        folder = re.sub(r'[<>:"/\\|?*]', "-", self.name).rstrip(". ")   # nome de pasta válido também no Windows
-        dst = os.path.join(DRAFTS, folder)
         if os.path.exists(dst):
-            raise SystemExit(f"já existe: {dst} — apague/renomeie antes")
+            raise SystemExit(f"já existe: {dst} — para mudar este projeto use --atualizar; para um vídeo novo use outro nome")
         shutil.copytree(os.path.join(SK, "templates", "skeleton"), dst)
         proj = json.load(open(os.path.join(dst, "Timelines", "project.json"), encoding="utf-8"))
         old_tl, old_pj = proj["main_timeline_id"], proj["id"]
@@ -364,4 +436,7 @@ if __name__ == "__main__":   # python capcut_lib.py: confere as contas da curva 
     near = lambda raw, v, rest: abs(temperature(raw)[0] - v) < 0.01 and temperature(raw)[1] == rest
     assert near(None, 0, False) and near('{"adjust":{"temperature":-1}}', -.364, False) and near('{"preset":"warm-daylight"}', 0, True)
     assert near('{"curves":{"red":[[0,0],[1,0.905]],"blue":[[0,0],[0.4,0.48],[0.75,0.9],[1,1]]}}', -.5, False)
+    assert shadow("none") is None and shadow("rgba(0, 0, 0, 0) 0px 2px 4px") is None
+    c, al, dist, blur, ang = shadow("rgba(217, 80, 78, 0.75) 0px 0px 34px"); assert c == "#D9504E" and abs(al - .22) < .03 and dist == 0 and abs(blur - .9) < .05
+    c, al, dist, blur, ang = shadow("rgb(0, 0, 0) 4px 4px 0px"); assert (c, al, blur, ang) == ("#000000", 1.0, 0, -45.0) and dist > 0   # sombra dura
     print("ok")

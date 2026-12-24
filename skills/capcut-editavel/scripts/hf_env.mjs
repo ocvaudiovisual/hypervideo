@@ -5,7 +5,7 @@ import path from "node:path";
 import os from "node:os";
 import { execSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 function npxDirs() {
   const dirs = [];
@@ -69,4 +69,37 @@ if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.rea
     try { out[k] = f() || null; } catch (e) { out[k] = null; out[k + "_erro"] = e.message; }
   }
   console.log(JSON.stringify(out));
+}
+
+// ------------------------------------------------------------------ páginas de medição (extract_text.mjs e conferir_tela.mjs)
+export const fontFaces = manifest => Object.entries(manifest).flatMap(([fam, ws]) => Object.entries(ws).map(([w, f]) =>
+  `@font-face{font-family:${JSON.stringify(fam)};font-weight:${w};src:url("${pathToFileURL(f).href}")}`)).join("\n");
+
+// blocos de texto dentro de um elemento: junta os trechos em linha (span, b...) no bloco que os contém
+export const UNITS_JS = `window.__textUnits = root => {
+  const hasDirectText = el => [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+  const isInline = el => ["SPAN", "B", "STRONG", "I", "EM", "BR", "SUP", "SUB"].includes(el.tagName);
+  const set = [];
+  for (const el of root.querySelectorAll("*")) {
+    if (el.closest("svg, script, style, template") || !hasDirectText(el)) continue;
+    let u = el;
+    while (u.parentElement && u.parentElement !== root) {
+      const p = u.parentElement;
+      if (hasDirectText(p) || [...p.children].every(isInline)) u = p; else break;
+    }
+    if (!set.includes(u)) set.push(u);
+  }
+  return set;
+};`;
+
+// página só com uma composição (compositions/<id>.html), no tamanho do quadro
+export function compHtml(proj, id, fontCss, gsapJs, VW, VH) {
+  const src = fs.readFileSync(path.join(proj, "compositions", id + ".html"), "utf8");
+  const inner = src.replace(/^[\s\S]*?<template>/, "").replace(/<\/template>[\s\S]*$/, "");
+  const script = (inner.match(/<script>([\s\S]*?)<\/script>/) || [, ""])[1];
+  const body = inner.replace(/<script>[\s\S]*?<\/script>/, "");
+  return `<!doctype html><html><head><meta charset="utf-8"><style>${fontCss}
+      html,body{margin:0;width:${VW}px;height:${VH}px;overflow:hidden;background:transparent} *{box-sizing:border-box}</style>
+      <base href="${pathToFileURL(proj + path.sep).href}"></head><body>${body}<script>${gsapJs}</script>
+      <script>window.__timelines={};${UNITS_JS}</script><script>${script}</script></body></html>`;
 }

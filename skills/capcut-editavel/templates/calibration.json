@@ -19,5 +19,13 @@
   "medido": "CapCut 10 mac, 2026-12-22, take original contra o vídeo exportado em 3 clipes: em -0.5 o vermelho fica × 0.90, o verde igual e o azul × 1.20. rb_a_075: quanto (R - B) de um cinza claro 0.75 muda por unidade; ln_rb: quanto muda ln(R/B) dos tons claros por unidade."
  },
  "canvas_h_exp": 0.27,
- "canvas_nota": "px por size = px_per_size * (W/1080) * (H/1920)^canvas_h_exp — medido em 1080x1920, 1080x1080, 1440x1080 e 1920x1080 (CapCut 9.9, 2026-12-09)"
+ "canvas_nota": "px por size = px_per_size * (W/1080) * (H/1920)^canvas_h_exp — medido em 1080x1920, 1080x1080, 1440x1080 e 1920x1080 (CapCut 9.9, 2026-12-09)",
+  "shadow": {
+    "nota": "text-shadow do navegador -> sombra nativa, medido no CapCut 10 (1080x1920)",
+    "alpha_soft": 0.27,
+    "blur_soft_px": 8,
+    "blur_per_px": 0.027,
+    "blur_max": 0.9,
+    "distance_per_px": 0.67
+  }
 }
