@@ -8,11 +8,11 @@ Drop your footage in a folder and ask Claude to *"edit this video"*. Claude:
 
 1. **Sets up your computer.** It installs what's missing (ffmpeg, Node, [HyperFrames](https://hyperframes.heygen.com), real-sound skills, transcription) and always asks first.
 2. **Organizes the project.** It suggests `BRUTOS` (footage), `REFERÊNCIAS VISUAIS` (references) and `IDENTIDADE VISUAL` (brand) folders and asks you to fill them. Without references, edits come out generic.
-3. **Reads your brand and references.** It picks up logo colors, fonts, brand guide, and the pacing and caption style of videos you like. Then it writes a style guide (`ESTILO.md`) for you to approve.
+3. **Reads your brand and references.** It picks up logo colors, fonts, brand guide, and the pacing and caption style of videos you like, and how each animation moves. Then it writes a style guide (`ESTILO.md`) for you to approve.
 4. **Transcribes** locally, for free and offline.
 5. **Plans** cuts, titles, charts, zooms and sound effects, for one full video or several short clips (Reels/Shorts). It waits for your approval.
-6. **Edits** in HyperFrames following the guide, with sound from real recordings. It measures voice and color take by take and evens them out before showing you.
-7. **Delivers** the MP4 plus a **fully editable CapCut project** for fine-tuning.
+6. **Edits** in HyperFrames following the guide, with sounds you already have from the CapCut library or real recordings, and cuts on the beat when music leads. Before showing you, it evens out voice and color and checks that text is inside the Reels safe area and readable.
+7. **Delivers** the MP4 plus a **fully editable CapCut project** for fine-tuning. Want a change later? It updates **the same project** and keeps your manual edits.
 
 Already have a finished HyperFrames video? It skips straight to step 7.
 

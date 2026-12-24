@@ -35,12 +35,12 @@ def problemas(it):
 def main():
     ap = argparse.ArgumentParser(description="área segura e leitura dos textos de um projeto HyperFrames")
     ap.add_argument("project"); ap.add_argument("--video", help="MP4 final deste projeto: liga a conferência de leitura e a folha de quadros")
-    ap.add_argument("--area", help="topo,base,esquerda,direita,direita_botoes,y_botoes em px de um quadro 1080x1920 (padrão: Reels)")
+    ap.add_argument("--area", help="topo,base,esquerda,direita,direita_botoes,y_botoes em px do quadro do projeto (padrão: Reels)")
     a = ap.parse_args()
     proj = os.path.abspath(a.project); idx = open(os.path.join(proj, "index.html"), encoding="utf-8").read()
     attrs = lambda tag: {k: html.unescape(v or w) for k, v, w in re.findall(r"""([\w-]+)=(?:"([^"]*)"|'([^']*)')""", tag)}
     root = attrs(re.search(r'<div[^>]*data-composition-id="main"[^>]*>', idx).group(0))
-    W, H = int(root.get("data-width", 1080)), int(root.get("data-height", 1920)); k = W / 1080
+    W, H = int(root.get("data-width", 1080)), int(root.get("data-height", 1920)); k = 1 if a.area else W / 1080   # --area já vem no tamanho do quadro
     vale = bool(a.area) or abs(W / H - 9 / 16) < .01
     z = [float(v) for v in a.area.split(",")] if a.area else REELS
     if len(z) != 6: ap.error("--area precisa de 6 números")
@@ -64,7 +64,7 @@ def main():
     print(f"{ruins} de {len(itens)} itens para olhar" + ("" if vale else " (área segura não conferida: só há medida para 9:16; passe --area)") + ("" if a.video else " (leitura não conferida: passe --video)"))
     if a.video and vale:
         t, b, e, dr, db, yb = [round(v * k) for v in z]; folha = os.path.join(work, "area_segura.jpg"); dur = float(root["data-duration"])
-        cor = f"color=lime:t={max(2, round(5 * k))}"
+        cor = f"color=lime:t={max(2, W // 216)}"
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", video, "-vf", f"fps={24 / dur},scale={W}:{H},drawbox=x={e}:y={t}:w={dr - e}:h={yb - t}:{cor},"
                         f"drawbox=x={e}:y={t}:w={db - e}:h={b - t}:{cor},scale=240:-2,tile=8x3:padding=4", "-frames:v", "1", "-q:v", "3", folha], check=True)
         print("folha para olhar rosto, produto e ícones:", folha)

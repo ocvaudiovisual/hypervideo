@@ -38,7 +38,7 @@ def juntar(atual, base, novo):
     mats = lambda D: {(k, m["id"]): m for k, L in D["materials"].items() if isinstance(L, list) for m in L if isinstance(m, dict) and "id" in m}
     A, B, N, MA, MB, MN = segs(out), segs(base), segs(novo), mats(out), mats(base), mats(novo)
     comeco = lambda s: s["target_timerange"]["start"]; fim = lambda s: comeco(s) + s["target_timerange"]["duration"]
-    nome_mat = {i: m for (k, i), m in {**MB, **MA, **MN}.items()}
+    nome_mat = {i: m for (k, i), m in {**MB, **MN, **MA}.items()}
     def nome(s):
         m = nome_mat.get(s["material_id"], {})
         try: t = json.loads(m["content"])["text"]

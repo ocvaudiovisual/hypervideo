@@ -47,10 +47,53 @@ Na calibração, achou 5 de 6 trechos de voz fraca e concordou com o editor em 8
 - `data-volume` = 10^((`nivel_da_fala_db` − `mean_volume`) / 20). O `mean_volume` da trilha sai de `ffmpeg -i trilha.mp3 -af volumedetect -f null -`.
 - Emenda de duas trilhas: fade de 1 s em cada ponta, uma por cima da outra.
 
+## Corte na batida
+
+Quando a trilha conduz o vídeo (motion, case, abertura, evento):
+
+```bash
+python3 "<SKILL>/scripts/batida.py" "TRABALHO/<id>/assets/trilha.mp3" --saida TRABALHO/batida.json --projeto "TRABALHO/<id>"
+```
+
+- Dá o andamento, os tempos e os compassos, e lista as entradas que estão perto de um tempo mas fora dele. Troca de estilo ou de bloco vai no começo de compasso; corte, entrada de letreiro e efeito vão no tempo.
+- **A fala manda.** Só mova um corte dentro da pausa: nunca corte palavra nem descole a legenda da voz para acertar a batida. Grafismo que nasce de uma palavra entra na palavra.
+- Se o programa avisar que a batida é fraca, não corte por ela.
+
 ## Efeitos sonoros
 
+- Quem usa o CapCut já tem uma boa biblioteca. Veja o que está baixado no computador e leve para o projeto:
+
+  ```bash
+  python3 "<CAPCUT_SKILL>/scripts/sons_capcut.py" --max-dur 3
+  python3 "<CAPCUT_SKILL>/scripts/sons_capcut.py" --usar <id> --para "TRABALHO/<id>/assets/sfx"
+  ```
+
+  Na timeline ele entra como efeito da biblioteca. Mantenha o arquivo `.capcut.json` ao lado do som. Os arquivos seguem a licença do CapCut: não distribua fora do vídeo.
+- Falta um tipo de som → peça ao usuário para pôr um no CapCut (Áudio → Efeitos sonoros) em qualquer projeto e salvar, ou use **real-sound**. Nunca sintetize efeito em código.
 - Clique ou pop 1 quadro antes de cada palavra de destaque. Whoosh ~0,3 s antes do corte.
 - Sem riser nem impacto de trailer, a não ser que o guia peça.
+
+## Área segura e leitura
+
+No Reels (1080×1920) os botões e a legenda do aplicativo cobrem as bordas. Fica livre:
+
+| | |
+|---|---|
+| topo | y ≥ 250 |
+| base | y ≤ 1500 |
+| esquerda | x ≥ 70 |
+| direita | x ≤ 1025 até y = 860; daí para baixo x ≤ 887 (botões) |
+
+- **Dentro**, o tempo todo em que estiver parado: texto, legenda, contador, produto apresentado, ícone com significado, balão, rosto. **Pode sair**: fundo, estrela, desfoque, palavra-eco, mão, corpo.
+- Círculo, seta e contorno desenhados não cruzam letra, menos ainda da mesma cor. Texto sobre imagem clara ou cheia ganha fundo, sombra ou outra posição.
+- Confira antes de mostrar, com o vídeo já renderizado:
+
+  ```bash
+  python3 "<CAPCUT_SKILL>/scripts/conferir_tela.py" "TRABALHO/<id>" --video "FINAL/<nome>.mp4"
+  ```
+
+  Marque no HTML o que não é texto mas é principal com `data-principal="produto"`, e o texto que é só enfeite com `data-enfeite`. Corrija o que estiver fora. Nos avisos de leitura, olhe o quadro: texto atrás da pessoa ou em transição pode ser de propósito. Abra `TRABALHO/<id>/capcut/area_segura.jpg` para ver rosto e produto, que o programa não reconhece.
+- As medidas são do Reels. Para outra rede, pergunte ou meça e passe `--area`.
 
 ## Texto e grafismo
 
