@@ -9,7 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { pathToFileURL } from "node:url";
-import { puppeteer, chromeBin, gsapPath } from "./hf_env.mjs";
+import { puppeteer, chromeBin, gsapPath, fontFaces, compHtml } from "./hf_env.mjs";
 
 const args = process.argv.slice(2);
 const opt = (k) => { const i = args.indexOf(k); if (i < 0) return null; const v = args[i + 1]; args.splice(i, 2); return v; };
@@ -19,8 +19,7 @@ const [proj, outPath, ...comps] = args;
 if (!proj || !outPath || !comps.length) { console.error("uso: node extract_text.mjs <projeto> <saida.json> [--fonts m.json] [--size LxA] <comp:dur>..."); process.exit(2); }
 
 const manifest = fontsManifest ? JSON.parse(fs.readFileSync(fontsManifest, "utf8")) : {};
-const fontCss = Object.entries(manifest).flatMap(([fam, ws]) => Object.entries(ws).map(([w, f]) =>
-  `@font-face{font-family:${JSON.stringify(fam)};font-weight:${w};src:url("${pathToFileURL(f).href}")}`)).join("\n");
+const fontCss = fontFaces(manifest);
 const gsapJs = fs.readFileSync(gsapPath(), "utf8");
 
 const FPS = 15;
@@ -31,14 +30,7 @@ try {
     const caption = spec.includes("!");
     const [id, durS] = spec.replace("!", "").split(":");
     const dur = parseFloat(durS);
-    const src = fs.readFileSync(path.join(proj, "compositions", id + ".html"), "utf8");
-    const inner = src.replace(/^[\s\S]*?<template>/, "").replace(/<\/template>[\s\S]*$/, "");
-    const script = (inner.match(/<script>([\s\S]*?)<\/script>/) || [, ""])[1];
-    const body = inner.replace(/<script>[\s\S]*?<\/script>/, "");
-    const html = `<!doctype html><html><head><meta charset="utf-8"><style>${fontCss}
-      html,body{margin:0;width:${VW}px;height:${VH}px;overflow:hidden;background:transparent} *{box-sizing:border-box}</style>
-      <base href="${pathToFileURL(proj + path.sep).href}"></head><body>${body}<script>${gsapJs}</script>
-      <script>window.__timelines={};</script><script>${script}</script></body></html>`;
+    const html = compHtml(proj, id, fontCss, gsapJs, VW, VH);
     const tmp = path.join(os.tmpdir(), `cc_${id}_${process.pid}.html`);
     fs.writeFileSync(tmp, html);
     const page = await browser.newPage();
@@ -47,19 +39,7 @@ try {
     await page.evaluate(() => document.fonts.ready);
     const units = await page.evaluate((cid) => {
       const root = document.getElementById(cid);
-      const hasDirectText = el => [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
-      const isInline = el => ["SPAN", "B", "STRONG", "I", "EM", "BR", "SUP", "SUB"].includes(el.tagName);
-      const cand = [...root.querySelectorAll("*")].filter(el => !el.closest("svg") && hasDirectText(el));
-      const unitOf = el => {
-        let u = el;
-        while (u.parentElement && u.parentElement !== root) {
-          const p = u.parentElement;
-          if (hasDirectText(p) || [...p.children].every(isInline)) u = p; else break;
-        }
-        return u;
-      };
-      const set = [];
-      for (const c of cand) { const u = unitOf(c); if (!set.includes(u)) set.push(u); }
+      const set = window.__textUnits(root);
       const sel = el => {
         if (el.id) return "#" + CSS.escape(el.id);
         const parts = [];
@@ -137,7 +117,7 @@ try {
                     borderW: parseFloat(bs.borderTopWidth) || 0, borderColor: bs.borderTopColor, shadow: bs.boxShadow, deco, op: op(b) };
           }
           return { op: op(el), x: r.x, y: r.y, w: r.width, h: r.height, rot: Math.round(rotDeg * 10) / 10,
-                   text: el.innerText, runs: runs(el), align: cs.textAlign, lh: cs.lineHeight === "normal" ? "normal" : parseFloat(cs.lineHeight) * scaleOf(el) + "px", color: cs.color, shadow: cs.textShadow, box };
+                   text: el.innerText, runs: runs(el), align: cs.textAlign, lh: cs.lineHeight === "normal" ? "normal" : parseFloat(cs.lineHeight) * scaleOf(el) + "px", color: cs.color, shadow: cs.textShadow, scale: scaleOf(el), box };
         });
       }, t, tl));
     }
@@ -195,7 +175,7 @@ try {
                radius: Math.min(B.radius, B.h / 2), box_w: Math.round(B.w), box_h: Math.round(B.h), native: why.length === 0, why };
       }
       return { selector, kind, start: first / FPS, end: (last + 1) / FPS, box: { x: ref.x, y: ref.y, w: ref.w, h: ref.h }, rot: ref.rot,
-               text: ref.text, runs: ref.runs, align: ref.align, lineHeight: ref.lh, color: ref.color, shadow: ref.shadow, words,
+               text: ref.text, runs: ref.runs, align: ref.align, lineHeight: ref.lh, color: ref.color, shadow: ref.shadow, scale: ref.scale, words,
                entry, colorSteps, bg };
     }).filter(Boolean);
     result[id] = { dur, caption, units: out };

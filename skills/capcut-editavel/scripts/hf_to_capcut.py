@@ -35,6 +35,7 @@ ap.add_argument("--media", help="pasta fixa para as mídias (o CapCut aponta par
 ap.add_argument("--reference", help="MP4 final renderizado: o volume dos clipes é ajustado para a mesma loudness")
 ap.add_argument("--target-lufs", type=float, help="em vez de --reference: loudness alvo do mix (ex.: -14)")
 ap.add_argument("--no-native-boxes", action="store_true", help="manter todas as caixas atrás dos textos na camada de vídeo")
+ap.add_argument("--atualizar", action="store_true", help="mudar o projeto que já existe com esse nome, mantendo o que foi editado à mão no CapCut")
 ap.add_argument("--force-render", action="store_true", help="renderizar de novo todas as camadas")
 a = ap.parse_args()
 PROJ = os.path.abspath(a.project)
@@ -42,6 +43,7 @@ if not os.path.isfile(os.path.join(PROJ, "index.html")): raise SystemExit(f"não
 if not check.run(verbose=False):
     check.run(verbose=True); raise SystemExit(1)
 NPX = shutil.which("npx")
+if a.atualizar and C.capcut_open(): raise SystemExit("feche o CapCut antes de atualizar: ele grava por cima do projeto ao fechar")
 
 MEDIA = os.path.abspath(a.media or os.path.join(PROJ, "capcut", "midias"))
 os.makedirs(os.path.join(MEDIA, "sfx"), exist_ok=True)
@@ -73,7 +75,7 @@ sfx = []
 for m in re.finditer(r'<audio[^>]*>', idx):
     h = attrs(m.group(0))
     if "src" not in h: continue
-    sfx.append({"src": os.path.join(PROJ, h["src"]), "start": float(h.get("data-start", 0)),
+    sfx.append({"id": h.get("id"), "src": os.path.join(PROJ, h["src"]), "start": float(h.get("data-start", 0)),
                 "dur": float(h.get("data-duration") or C.probe_dur(os.path.join(PROJ, h["src"]))),
                 "vol": 0.0 if "muted" in m.group(0) else float(h.get("data-volume", 1)),
                 "src_start": float(h.get("data-media-start") or h.get("data-playback-start") or 0), "automation": h.get("data-automation"),
@@ -318,7 +320,7 @@ def simplify(pts, tol):
 
 ri = 0
 if BACK:   # o que está atrás vira a faixa principal; os takes vão por cima
-    tr = d.track("video"); d.video(tr, d.media(BACK[0], BACK[1], w=VW, h=VH), 0, 0, DUR, ri); ri += 1
+    C.key("index:atras"); tr = d.track("video"); d.video(tr, d.media(BACK[0], BACK[1], w=VW, h=VH), 0, 0, DUR, ri); ri += 1
 # uma pilha de faixas por nível de pintura: quem está por cima no HTML fica em faixa de cima no CapCut
 # nível de pintura só conta entre takes que se sobrepõem no tempo (takes em sequência ficam na mesma faixa)
 _ov = lambda a, b: a["start"] < b["start"] + b["len"] - 1e-3 and b["start"] < a["start"] + a["len"] - 1e-3
@@ -364,12 +366,13 @@ for v in sorted(I["videos"], key=lambda x: (x.get("rank", 0), x["start"])):
     temp = temperatura(v["grading"], v["selector"]); n_temp += bool(temp)
     tr, k = take_lanes[v.get("rank", 0)].get(v["start"], v["start"] + v["len"])
     k += sum(len(take_lanes[r].tracks) for r in ranks if r < v.get("rank", 0))
+    C.key("take:" + v["selector"])
     d.video(tr, d.media(v["path"], "video", has_audio=has_audio(v["path"]), w=mw, h=mh, crop=crop), v["mediaStart"], v["start"], v["len"], ri + k,
             round(v["vol"] * gain, 4), clip={"scale": first["KFTypeScaleX"], "x": first["KFTypePositionX"], "y": first["KFTypePositionY"],
                                              "rot": first["KFTypeRotation"], "alpha": first["KFTypeAlpha"]}, kfs=kfs, fade=(v["fadeIn"], v["fadeOut"]), temperature=temp)
 ri += max(1, sum(len(l.tracks) for l in take_lanes.values()))
 if FRONT:
-    tr = d.track("video", True); d.video(tr, d.media(FRONT[0], FRONT[1], w=VW, h=VH), 0, 0, DUR, ri); ri += 1
+    C.key("index:frente"); tr = d.track("video", True); d.video(tr, d.media(FRONT[0], FRONT[1], w=VW, h=VH), 0, 0, DUR, ri); ri += 1
 
 scene_lanes = Lanes("video")
 cap_lane = Lanes("video")
@@ -379,6 +382,7 @@ for h in sorted(hosts, key=lambda x: (bool(x["caption"]), x["start"])):   # cena
     ln = min(h["dur"], DUR - h["start"]) if kind == "photo" else min(h["dur"], C.probe_dur(f), DUR - h["start"])
     lane = cap_lane if h["caption"] else scene_lanes
     tr, k = lane.get(h["start"], h["start"] + ln)
+    C.key("cena:" + h["id"])
     d.video(tr, d.media(f, kind, w=VW, h=VH), 0, h["start"], ln, ri + k + (20 if h["caption"] else 0))
 
 def px(v):
@@ -408,18 +412,26 @@ for h in hosts:
             runs = [{"s": r["s"], "px": r.get("size"), "weight": r.get("weight", 500), "family": r.get("family", "*"),
                      "color": (st["runs"][i] if i < len(st["runs"]) and st["runs"][i] else r.get("color"))} for i, r in enumerate(u["runs"])]
             tr, _ = text_lanes.get(a0, a1)
+            C.key(f'texto:{h["id"]}:{u["selector"]}:{si}')
             d.text(tr, a0, a1 - a0, runs, cx, cy, align=u["align"], anim_in=anim if si == 0 else None, anim_in_dur=.35,
-                   shadow=.55 if (u["shadow"] and u["shadow"] != "none") else None, letter_px=letter_px, line_px=line_px,
+                   shadow=C.shadow(u["shadow"], u.get("scale", 1)), letter_px=letter_px, line_px=line_px,
                    rotation=u.get("rot", 0) or 0, bg=bg)
             n_txt += 1
 
 sfx_lanes = Lanes("audio", overlay=False)
 for s in sorted(sfx, key=lambda x: x["start"]):
     tr, _ = sfx_lanes.get(s["start"], s["start"] + s["dur"] + .01)
+    C.key("som:" + (s["id"] or os.path.basename(s["path"])))
     d.audio(tr, d.media(s["path"], "audio"), s["start"], s["dur"], round(s["vol"] * gain, 4), src=s["src_start"], fade=s["fade"],
             kfs={"KFTypeVolume": [(s["src_start"] + t, g * gain) for t, g in s["curve"]]} if s["curve"] else None)
 
-dst = d.save(cover_from=I["videos"][0]["path"] if I["videos"] else None)
+BASE = os.path.join(WORK, "base_" + re.sub(r'[<>:"/\\|?*]', "-", a.name) + ".json")   # última geração, para o --atualizar saber o que mudou
+if a.atualizar:
+    dst, rel = d.update(BASE, os.path.join(WORK, "copias"))
+    print(json.dumps({"atualizacao": rel}, ensure_ascii=False, indent=1))
+else:
+    dst = d.save(cover_from=I["videos"][0]["path"] if I["videos"] else None)
+with open(BASE, "w", encoding="utf-8") as f: json.dump(d.D, f, ensure_ascii=False)
 units_all = [u for h in hosts for u in T.get(h["id"], {}).get("units", [])]
 boxes_video = sorted({", ".join(u["bg"]["why"]) for u in units_all if u.get("bg") and not native_bg(u) and u["kind"] in EDIT})
 for w in avisos: print("aviso:", w)
@@ -430,4 +442,4 @@ print(json.dumps({"projeto": dst, "midias": MEDIA, "takes": len(I["videos"]), "q
                   "curvas_de_volume": sum(bool(x["curve"]) for x in I["videos"] + sfx), "takes_com_temperatura": n_temp,
                   "ganho_volume_db": round(20 * math.log10(gain), 1), "fontes": {k: sorted(v) for k, v in manifest.items()}},
                  ensure_ascii=False, indent=1))
-print("\nPronto. Feche e abra o CapCut para o projeto aparecer na lista.")
+print("\nPronto. " + ("Abra o CapCut para ver o projeto atualizado." if a.atualizar else "Feche e abra o CapCut para o projeto aparecer na lista."))
